@@ -15,5 +15,31 @@
     <body>
         <div id="root"></div>
         <script src="./halls-v63.js"></script>
+        <style>
+          /* اللوجو في الترويسة زرار يرجّع للرئيسية من أي شاشة */
+          .halls-brand, .halls-mark{cursor:pointer}
+          .halls-brand:hover .halls-mark{filter:brightness(1.15)}
+          .halls-brand:active{transform:scale(.985)}
+        </style>
+        <script>
+        (function () {
+          function goHome(e) {
+            var t = e.target;
+            if (!t || !t.closest) return;
+            if (!t.closest('.halls-brand, .halls-mark')) return;
+            var els = [].slice.call(document.querySelectorAll('button, a, [role="button"], [role="tab"]'));
+            var home = els.filter(function (n) {
+              return /الرئيسية/.test(n.textContent || '') && n.offsetParent !== null && !n.disabled;
+            })[0];
+            if (home) { e.preventDefault(); e.stopPropagation(); home.click(); }
+          }
+          document.addEventListener('click', goHome, true);
+          document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            var t = e.target;
+            if (t && t.closest && t.closest('.halls-brand, .halls-mark')) goHome(e);
+          }, true);
+        })();
+        </script>
     </body>
 </html>
