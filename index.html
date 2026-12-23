@@ -23,15 +23,24 @@
         </style>
         <script>
         (function () {
+          function visible(n) { return n && n.offsetParent !== null && !n.disabled; }
+          function all() { return [].slice.call(document.querySelectorAll('button, a, [role="button"], [role="tab"]')); }
+          function homeNav() { return all().filter(function (n) { return visible(n) && /الرئيسية/.test(n.textContent || ''); })[0]; }
+          function backBtn() { return all().filter(function (n) { return visible(n) && /^\s*رجوع\s*$/.test((n.textContent || '').trim()); })[0]; }
           function goHome(e) {
             var t = e.target;
             if (!t || !t.closest) return;
             if (!t.closest('.halls-brand, .halls-mark')) return;
-            var els = [].slice.call(document.querySelectorAll('button, a, [role="button"], [role="tab"]'));
-            var home = els.filter(function (n) {
-              return /الرئيسية/.test(n.textContent || '') && n.offsetParent !== null && !n.disabled;
-            })[0];
-            if (home) { e.preventDefault(); e.stopPropagation(); home.click(); }
+            e.preventDefault(); e.stopPropagation();
+            var h = homeNav();
+            if (h) { h.click(); return; }
+            var tries = 0;
+            (function step() {
+              var b = backBtn();
+              if (!b || tries >= 4) return;
+              tries++; b.click();
+              setTimeout(function () { var hh = homeNav(); if (hh) hh.click(); else step(); }, 280);
+            })();
           }
           document.addEventListener('click', goHome, true);
           document.addEventListener('keydown', function (e) {
