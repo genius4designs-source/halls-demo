@@ -1339,11 +1339,20 @@ module.exports = QRCode;
   function readHallInfo() {
     try { var raw = localStorage.getItem(HALL_INFO_KEY); return raw ? JSON.parse(raw) : {}; } catch (e) { return {}; }
   }
+  var PALACE_DEFAULT_LOC = 'أبو الشيخ — السويس';
   function hallInfoFor(hallId) {
     var all = readHallInfo();
     var d = all[hallId] || {};
-    if (hallId === 'custom') return { location: d.location || '', mapLink: d.mapLink || '' };
-    return { location: d.location || 'أبو الشيخ — السويس', mapLink: d.mapLink || '' };
+    if (hallId === 'custom') {
+      var loc = d.location || '';
+      // مكان حر مش بيورث عنوان القاعة الافتراضي لو اتخزن بالغلط
+      if (loc === PALACE_DEFAULT_LOC) {
+        loc = '';
+        saveHallInfo('custom', { location: '' });
+      }
+      return { location: loc, mapLink: d.mapLink || '' };
+    }
+    return { location: d.location || PALACE_DEFAULT_LOC, mapLink: d.mapLink || '' };
   }
   function saveHallInfo(hallId, patch) {
     try {
