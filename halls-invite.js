@@ -12,7 +12,8 @@
 
   var HALLS = {
     palace: { name: 'القصر الذهبي', accent: '#D4AF37', soft: '#F3D98B', glow: 'rgba(212,175,55,.22)', ink: '#0A0805' },
-    mirage: { name: 'الميراج VIP', accent: '#A98BFF', soft: '#DCCBFF', glow: 'rgba(123,75,214,.26)', ink: '#08060C' }
+    mirage: { name: 'الميراج VIP', accent: '#A98BFF', soft: '#DCCBFF', glow: 'rgba(123,75,214,.26)', ink: '#08060C' },
+    custom: { name: '', accent: '#D4AF37', soft: '#F3D98B', glow: 'rgba(212,175,55,.22)', ink: '#0A0805' }
   };
 
   // لوجو القاعة (بيتحط في كل دعوة، مش اختياري)
@@ -1341,6 +1342,7 @@ module.exports = QRCode;
   function hallInfoFor(hallId) {
     var all = readHallInfo();
     var d = all[hallId] || {};
+    if (hallId === 'custom') return { location: d.location || '', mapLink: d.mapLink || '' };
     return { location: d.location || 'أبو الشيخ — السويس', mapLink: d.mapLink || '' };
   }
   function saveHallInfo(hallId, patch) {
@@ -1954,11 +1956,13 @@ module.exports = QRCode;
       size: 'post',
       theme: photos.length ? 'photo' : 'hall',
       ornament: 'flourish',
-      opts: { names: true, tagline: true, date: true, period: true, segments: true, hallTop: true, hallBottom: false, location: true, ornament: true, ornamentBottom: false, title: true, photos: true, time: true, rsvp: true, qr: true, extra: true },
+      opts: { names: true, tagline: true, date: true, period: true, segments: true, hallTop: true, hallBottom: false, location: true, ornament: true, ornamentBottom: false, title: true, photos: true, time: true, rsvp: true, qr: true, extra: true, logo: true },
       pSrc: [null, null],
       pImg: [null, null],
       logoImg: null,
       timeText: '',
+      logoSrc: null,
+      logoImg2: null,
       rsvp: '',
       mapLink: hallInfo.mapLink,
       font: 'plex'
@@ -2009,7 +2013,8 @@ module.exports = QRCode;
       { id: 'time', label: 'الساعة' },
       { id: 'rsvp', label: 'رقم الحجز' },
       { id: 'qr', label: 'كود QR للخريطة' },
-      { id: 'extra', label: 'سطر إضافي / دعاء' }
+      { id: 'extra', label: 'سطر إضافي / دعاء' },
+      { id: 'logo', label: 'اللوجو' }
     ].filter(function (t) {
       if (t.id === 'period') return !!periodTextFor(booking);
       if (t.id === 'segments') return !!segmentsTextFor(booking);
@@ -2020,7 +2025,7 @@ module.exports = QRCode;
       '<div class="hvi-sheet" role="dialog" aria-modal="true" aria-label="اعمل دعوة">' +
       '<div class="hvi-head"><div class="hvi-title">اعمل دعوة — ' + hallNow().name + '</div><button type="button" class="hvi-x" aria-label="إغلاق">×</button></div>' +
       '<div class="hvi-lab">القاعة</div><div class="hvi-chips">' +
-      Object.keys(HALLS).map(function (h) { return '<button type="button" class="hvi-chip" data-hall="' + h + '">' + HALLS[h].name + '</button>'; }).join('') +
+      Object.keys(HALLS).map(function (h) { return '<button type="button" class="hvi-chip" data-hall="' + h + '">' + (h === 'custom' ? 'مكان تاني' : HALLS[h].name) + '</button>'; }).join('') +
       '</div>' +
       '<div class="hvi-lab">التاريخ — اكتبه أو سيبه فاضي</div>' +
       '<input class="hvi-input" id="hvi-date" type="text" value="' + state.dateText + '" placeholder="مثال: الجمعة ٤ ديسمبر ٢٠٢٦">' +
@@ -2060,6 +2065,13 @@ module.exports = QRCode;
       '<div class="hvi-lab">الزخرفة</div><div class="hvi-chips">' +
       orns.map(function (x) { return '<button type="button" class="hvi-chip" data-orn="' + x.id + '">' + x.label + '</button>'; }).join('') +
       '</div>' +
+      '<div class="hvi-lab">لوجو المكان — ارفع لوجو أي حد، أو سيبه فاضي</div>' +
+      '<div class="hvi-photos"><div class="hvi-slot" data-lslot="1" style="max-width:140px">' +
+      '<input class="hvi-file" id="hvi-logo-file" type="file" accept="image/*" hidden>' +
+      '<button type="button" class="hvi-add" id="hvi-logo-pick"><b>+</b><small>ارفع لوجو</small></button>' +
+      '<img class="hvi-thumb" id="hvi-logo-th" alt="" hidden>' +
+      '<button type="button" class="hvi-rm" id="hvi-logo-rm" hidden aria-label="شيل اللوجو">×</button>' +
+      '</div></div>' +
       '<div class="hvi-lab">صور شخصية في برواز — اختياري (صورة أو اتنين)</div><div class="hvi-photos">' +
       [0, 1].map(function (i) {
         return '<div class="hvi-slot" data-slot="' + i + '">' +
@@ -2076,6 +2088,10 @@ module.exports = QRCode;
       '<div class="hvi-prev"><canvas id="hvi-canvas"></canvas></div>' +
       '<div class="hvi-acts"><button type="button" class="hvi-main" id="hvi-dl">تحميل الصورة</button>' +
       '<button type="button" class="hvi-ghost" id="hvi-share">مشاركة</button></div>' +
+      '<div class="hvi-acts" id="hvi-share2" hidden>' +
+      '<a class="hvi-ghost" id="hvi-wa" href="#" target="_blank" rel="noopener" style="text-align:center;text-decoration:none;line-height:1.2">ابعتها واتساب</a>' +
+      '<button type="button" class="hvi-ghost" id="hvi-copytxt">انسخ النص</button></div>' +
+      '<div class="hvi-note" id="hvi-share-note" hidden>الصورة اتنزّلت على جهازك — دوس «ابعتها واتساب» وارفقها من المعرض.</div>' +
       '<div class="hvi-note">' + (photos.length ? 'الخلفية من صور القاعة اللي في النظام.' : 'مفيش صور محفوظة للقاعة دي — الخلفية سادة.') + ' الصورة بتتولد على الجهاز، مفيش نت مطلوب.</div>' +
       '</div>';
 
@@ -2139,7 +2155,7 @@ module.exports = QRCode;
         theme: state.theme, photoImg: photoImgs[state.theme] || null,
         title: state.title, tagline: state.tagline,
         portraits: [state.pImg[0], state.pImg[1]].filter(function (x) { return !!x; }),
-        logo: state.logoImg,
+        logo: state.opts.logo === false ? null : state.logoImg,
         opts: Object.assign({}, state.opts, { ornament: state.ornament })
       };
       drawInvite(canvas, cfg);
@@ -2159,10 +2175,15 @@ module.exports = QRCode;
           state.location = hi.location; state.mapLink = hi.mapLink;
           var locEl2 = overlay.querySelector('#hvi-loc'); if (locEl2) locEl2.value = hi.location;
           var mapEl2 = overlay.querySelector('#hvi-map'); if (mapEl2) mapEl2.value = hi.mapLink;
-          var hallEl2 = overlay.querySelector('#hvi-hall'); if (hallEl2) hallEl2.value = HALLS[state.hallId].name;
+          var hallEl2 = overlay.querySelector('#hvi-hall');
+          if (hallEl2) hallEl2.value = HALLS[state.hallId].name;
+          if (hallEl2) hallEl2.placeholder = state.hallId === 'custom' ? 'اكتب اسم المكان' : 'اسم القاعة';
           var titleEl2 = overlay.querySelector('.hvi-title');
           if (titleEl2) titleEl2.textContent = 'اعمل دعوة — ' + HALLS[state.hallId].name;
-          loadImage(LOGOS[state.hallId] || LOGOS.palace).then(function (im) { state.logoImg = im; paint(); });
+          if (!state.logoSrc) {
+            if (state.hallId === 'custom') { state.logoImg = null; paint(); }
+            else loadImage(LOGOS[state.hallId] || LOGOS.palace).then(function (im) { state.logoImg = im; paint(); });
+          }
           paint();
           return;
         }
@@ -2244,6 +2265,41 @@ module.exports = QRCode;
       });
     });
 
+    (function wireLogo() {
+      var f = overlay.querySelector('#hvi-logo-file');
+      var pick = overlay.querySelector('#hvi-logo-pick');
+      var th = overlay.querySelector('#hvi-logo-th');
+      var rm = overlay.querySelector('#hvi-logo-rm');
+      if (!f || !pick || !th || !rm) return;
+      function sync() {
+        if (state.logoSrc) {
+          th.src = state.logoSrc; th.hidden = false; pick.style.display = 'none'; rm.hidden = false;
+        } else {
+          th.removeAttribute('src'); th.hidden = true; pick.style.display = ''; rm.hidden = true;
+        }
+      }
+      pick.addEventListener('click', function () { f.click(); });
+      f.addEventListener('change', function () {
+        var file = f.files && f.files[0];
+        if (!file) return;
+        var rd = new FileReader();
+        rd.onload = function () {
+          loadImage(rd.result).then(function (im) {
+            if (!im) { f.value = ''; return; }
+            state.logoSrc = rd.result; state.logoImg = im; state.opts.logo = true;
+            sync(); paint(); f.value = '';
+          });
+        };
+        rd.readAsDataURL(file);
+      });
+      rm.addEventListener('click', function () {
+        state.logoSrc = null;
+        if (state.hallId === 'custom') { state.logoImg = null; sync(); paint(); }
+        else loadImage(LOGOS[state.hallId] || LOGOS.palace).then(function (im) { state.logoImg = im; sync(); paint(); });
+      });
+      sync();
+    })();
+
     function ensurePhoto(kind) {      if (!photos.length || photoImgs[kind]) return Promise.resolve();
       if (kind !== 'photo' && kind !== 'softphoto' && kind !== 'topphoto') return Promise.resolve();
       return loadImage(photos[0]).then(function (im) { photoImgs[kind] = im; paint(); });
@@ -2266,17 +2322,55 @@ module.exports = QRCode;
       }, 'image/png');
     });
 
+    function inviteText() {
+      var parts = [];
+      if (norm(state.title)) parts.push(norm(state.title));
+      var names = [norm(state.n1), norm(state.n2)].filter(Boolean);
+      if (names.length) parts.push(names.join(' و '));
+      if (norm(state.hallName)) parts.push('في ' + norm(state.hallName));
+      if (norm(state.dateText)) parts.push(norm(state.dateText));
+      if (norm(state.timeText)) parts.push(norm(state.timeText));
+      if (norm(state.loc)) parts.push(norm(state.loc));
+      if (norm(state.rsvp)) parts.push(norm(state.rsvp));
+      return parts.join(' — ');
+    }
+    function saveBlob(blob) {
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = fileName();
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    }
     var sh = overlay.querySelector('#hvi-share');
-    try {
-      if (!(navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'])], 'x.png', { type: 'image/png' })] }))) sh.style.display = 'none';
-    } catch (e) { sh.style.display = 'none'; }
+    var sh2 = overlay.querySelector('#hvi-share2');
+    var wa = overlay.querySelector('#hvi-wa');
+    var copyBtn = overlay.querySelector('#hvi-copytxt');
+    var shNote = overlay.querySelector('#hvi-share-note');
     sh.addEventListener('click', function () {
       canvas.toBlob(function (blob) {
-        var file = new File([blob], fileName(), { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          navigator.share({ files: [file], title: state.title + ' — ' + hallNow().name }).catch(function () {});
+        var file = null;
+        try { file = new File([blob], fileName(), { type: 'image/png' }); } catch (e) { file = null; }
+        var canFile = false;
+        try { canFile = !!(file && navigator.canShare && navigator.canShare({ files: [file] })); } catch (e) { canFile = false; }
+        if (canFile && navigator.share) {
+          navigator.share({ files: [file], title: norm(state.title) || 'دعوة', text: inviteText() }).catch(function () {
+            saveBlob(blob);
+            if (sh2) sh2.hidden = false;
+            if (shNote) shNote.hidden = false;
+          });
+          return;
         }
+        saveBlob(blob);
+        if (sh2) sh2.hidden = false;
+        if (shNote) shNote.hidden = false;
+        if (wa) wa.href = 'https://wa.me/?text=' + encodeURIComponent(inviteText());
       }, 'image/png');
+    });
+    if (copyBtn) copyBtn.addEventListener('click', function () {
+      var t = inviteText();
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(function () {});
+      copyBtn.textContent = 'اتنسخ ✓';
+      setTimeout(function () { copyBtn.textContent = 'انسخ النص'; }, 1800);
     });
 
     var ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
@@ -2286,9 +2380,12 @@ module.exports = QRCode;
         document.fonts.load(w + ' 40px "Hvi Kufi"').catch(function () {});
       });
     }
-    var logoP = loadImage(LOGOS[state.hallId] || LOGOS.palace).then(function (im) {
-      state.logoImg = im; paint();
-    });
+    var logoP = Promise.resolve();
+    if (!state.logoSrc && state.hallId !== 'custom') {
+      logoP = loadImage(LOGOS[state.hallId] || LOGOS.palace).then(function (im) {
+        state.logoImg = im; paint();
+      });
+    }
     ready.then(function () { return ensurePhoto(state.theme); }).then(paint);
     logoP.then(paint);
     paint();
