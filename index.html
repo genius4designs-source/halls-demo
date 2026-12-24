@@ -17,6 +17,48 @@
         <script src="./halls-v63.js"></script>
         <script src="./halls-invite.js"></script>
         <style>
+
+          /* ==== شاشة الدخول المضغوطة (٣٩٠×٨٤٤ من غير سكرول) ==== */
+          .halls-login,.halls-login *{box-sizing:border-box}
+          .halls-login{min-height:100%;height:100dvh;display:flex;align-items:center;justify-content:center;padding:8px 12px 10px;overflow:hidden}
+          .halls-login .halls-login-card.lg-card{gap:7px;padding:14px 14px 12px;border-radius:20px;max-width:400px}
+          .halls-login .halls-login-mark img{height:38px;width:auto}
+          .halls-login .halls-login-name{font-size:13.5px}
+          .halls-login .halls-login-title{font-size:19px}
+          .halls-login .halls-login-clock{font-size:10px;margin-top:-4px}
+          .lg-userrow{display:flex;align-items:center;gap:9px;width:100%;text-align:right;padding:7px 10px;border-radius:13px;background:#ffffff08;border:1px solid var(--halls-line);color:inherit;font:inherit;cursor:pointer}
+          .lg-usertext{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.25}
+          .lg-usertext b{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+          .lg-usertext small{font-size:10px;color:var(--halls-ink-3)}
+          .lg-chev{flex:none;font-size:15px;color:var(--halls-ink-3);transition:transform .15s}
+          .lg-chev.is-open{transform:rotate(180deg)}
+          .lg-seg{position:relative;display:flex;width:100%;gap:4px;padding:3px;border-radius:12px;background:#ffffff0a;border:1px solid var(--halls-line);overflow:hidden}
+          .lg-seg-thumb{position:absolute;top:3px;bottom:3px;right:3px;width:calc(50% - 5px);border-radius:9px;background:linear-gradient(180deg,var(--halls-gold) 0%,#d7a94f 100%);transition:right .18s ease;z-index:0}
+          .lg-seg-thumb.is-left{right:calc(50% + 2px)}
+          .lg-seg-btn{position:relative;z-index:1;flex:1;padding:7px 4px;border:0;border-radius:9px;background:transparent;color:var(--halls-ink-3);font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:color .18s ease}
+          .lg-seg-btn.is-on{background:transparent;color:#14100a}
+          .lg-panel{width:100%;display:flex;flex-direction:column;gap:7px}
+          .halls-login .halls-keypad{gap:5px}
+          .halls-login .halls-key{height:38px;font-size:16px}
+          .halls-login .halls-pin{padding:6px 10px;margin-top:0}
+          .halls-login .halls-pin-label{font-size:10.5px}
+          .lg-link{align-self:center;background:transparent;border:0;padding:3px 0;font:inherit;font-size:11px;color:var(--halls-gold);text-decoration:underline dotted;cursor:pointer}
+          .lg-row2{display:flex;gap:7px;width:100%}
+          .lg-half{flex:1;width:auto;margin-top:0}
+          .lg-ghost{flex:1;padding:13px;border-radius:14px;border:1px solid var(--halls-line);background:transparent;color:var(--halls-ink);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+          .lg-ok{width:100%;margin:0;padding:6px 10px;border-radius:11px;background:#3ec98d1f;border:1px solid rgba(62,201,141,.4);color:#8fe0b8;font-size:11px;text-align:center}
+          .lg-demo{width:100%;margin-top:2px}
+          .lg-demo-row{display:flex;align-items:center;justify-content:space-between;width:100%;padding:7px 10px;border-radius:11px;background:transparent;border:1px solid var(--halls-line);color:var(--halls-ink-3);font:inherit;font-size:11px;cursor:pointer}
+          .lg-demo-body{display:flex;flex-direction:column;gap:2px;padding:7px 10px 2px;text-align:center;color:var(--halls-ink-3);font-size:10px;line-height:1.5;max-height:74px;overflow:auto}
+          .lg-sheet-wrap{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center}
+          .lg-sheet-bg{position:absolute;inset:0;background:#05070bcc;backdrop-filter:blur(3px)}
+          .lg-sheet{position:relative;width:100%;max-width:420px;background:linear-gradient(180deg,#12161f,#0b0e14);border:1px solid var(--halls-line);border-bottom:0;border-radius:20px 20px 0 0;padding:8px 14px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:7px;animation:lgUp .18s ease-out}
+          @keyframes lgUp{from{transform:translateY(30px);opacity:.6}to{transform:translateY(0);opacity:1}}
+          .lg-sheet-grab{width:38px;height:4px;border-radius:3px;background:#ffffff26;align-self:center;margin-bottom:2px}
+          .lg-sheet-title{font-size:12px;color:var(--halls-ink-3);font-weight:600;text-align:center;padding-bottom:2px}
+          .lg-sheet-row{display:flex;align-items:center;gap:10px;width:100%;text-align:right;padding:9px 11px;border-radius:13px;background:#ffffff08;border:1px solid var(--halls-line);color:inherit;font:inherit;cursor:pointer}
+          .lg-sheet-row.is-on{border-color:var(--halls-gold);background:#e4b45e14}
+          .lg-check{flex:none;width:18px;text-align:center;color:var(--halls-gold);font-weight:700;font-size:14px}
           /* اللوجو في الترويسة زرار يرجّع للرئيسية من أي شاشة */
           .halls-brand, .halls-mark{cursor:pointer}
           .halls-brand:hover .halls-mark{filter:brightness(1.15)}
