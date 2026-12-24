@@ -176,6 +176,58 @@
     }
   };
 
+
+  /* ---------------- background themes ---------------- */
+  function themeFor(id, hall) {
+    var T = {
+      photo: { ink: hall.ink, accent: hall.accent, soft: hall.soft, text: '#F8F4EB', sub: 'rgba(245,241,232,.78)', sub2: 'rgba(245,241,232,.64)', sub3: 'rgba(245,241,232,.50)', frame: 'rgba(255,255,255,.14)', light: false },
+      softphoto: { ink: hall.ink, accent: hall.accent, soft: hall.soft, text: '#F8F4EB', sub: 'rgba(245,241,232,.78)', sub2: 'rgba(245,241,232,.64)', sub3: 'rgba(245,241,232,.50)', frame: 'rgba(255,255,255,.14)', light: false },
+      topphoto: { ink: hall.ink, accent: hall.accent, soft: hall.soft, text: '#F8F4EB', sub: 'rgba(245,241,232,.78)', sub2: 'rgba(245,241,232,.64)', sub3: 'rgba(245,241,232,.50)', frame: 'rgba(255,255,255,.14)', light: false },
+      hall: { ink: hall.ink, accent: hall.accent, soft: hall.soft, text: '#F8F4EB', sub: 'rgba(245,241,232,.78)', sub2: 'rgba(245,241,232,.64)', sub3: 'rgba(245,241,232,.50)', frame: 'rgba(255,255,255,.14)', light: false },
+      noir: { ink: '#0B0B0C', accent: '#C7C7CE', soft: '#EFEFF2', text: '#F7F7F8', sub: 'rgba(247,247,248,.72)', sub2: 'rgba(247,247,248,.58)', sub3: 'rgba(247,247,248,.42)', frame: 'rgba(255,255,255,.14)', light: false },
+      gold: { ink: '#140E05', accent: '#E3C062', soft: '#F6E1A4', text: '#FFF7E4', sub: 'rgba(255,247,228,.80)', sub2: 'rgba(255,247,228,.66)', sub3: 'rgba(255,247,228,.50)', frame: 'rgba(227,192,98,.35)', light: false },
+      pastel: { ink: '#FBF5EE', accent: '#B98A63', soft: '#8E5F3C', text: '#2B2320', sub: 'rgba(43,35,32,.74)', sub2: 'rgba(43,35,32,.60)', sub3: 'rgba(43,35,32,.46)', frame: 'rgba(43,35,32,.18)', light: true },
+      neutral: { ink: '#14181C', accent: '#8FB2C6', soft: '#CFE1EB', text: '#F2F6F8', sub: 'rgba(242,246,248,.74)', sub2: 'rgba(242,246,248,.60)', sub3: 'rgba(242,246,248,.44)', frame: 'rgba(207,225,235,.28)', light: false }
+    };
+    return T[id] || T.hall;
+  }
+
+  function paintThemeBg(ctx, W, H, id, th, hall) {
+    if (id === 'hall') {
+      var g0 = ctx.createRadialGradient(W / 2, H * 0.18, 20, W / 2, H * 0.18, H * 0.65);
+      g0.addColorStop(0, hall.glow); g0.addColorStop(0.62, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g0; ctx.fillRect(0, 0, W, H);
+      return;
+    }
+    var g;
+    if (id === 'noir') {
+      g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#141416'); g.addColorStop(0.55, '#0C0C0D'); g.addColorStop(1, '#08080A');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      var r = ctx.createRadialGradient(W / 2, H * 0.30, 20, W / 2, H * 0.30, H * 0.6);
+      r.addColorStop(0, 'rgba(255,255,255,.06)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = r; ctx.fillRect(0, 0, W, H);
+    } else if (id === 'gold') {
+      g = ctx.createRadialGradient(W / 2, H * 0.22, 20, W / 2, H * 0.22, H * 0.85);
+      g.addColorStop(0, '#3A2A0C'); g.addColorStop(0.45, '#1D1408'); g.addColorStop(1, '#0D0903');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    } else if (id === 'pastel') {
+      g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, '#FDF8F2'); g.addColorStop(0.5, '#F7EDE3'); g.addColorStop(1, '#F2E4D6');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      var p = ctx.createRadialGradient(W * 0.78, H * 0.16, 20, W * 0.78, H * 0.16, H * 0.5);
+      p.addColorStop(0, 'rgba(226,190,166,.45)'); p.addColorStop(1, 'rgba(226,190,166,0)');
+      ctx.fillStyle = p; ctx.fillRect(0, 0, W, H);
+    } else if (id === 'neutral') {
+      g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, '#1B2229'); g.addColorStop(0.55, '#141A20'); g.addColorStop(1, '#0F1418');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      var n = ctx.createRadialGradient(W * 0.25, H * 0.18, 20, W * 0.25, H * 0.18, H * 0.55);
+      n.addColorStop(0, 'rgba(143,178,198,.18)'); n.addColorStop(1, 'rgba(143,178,198,0)');
+      ctx.fillStyle = n; ctx.fillRect(0, 0, W, H);
+    }
+  }
+
   /* ---------------- invitation renderer ---------------- */
   function drawInvite(canvas, cfg) {
     var W = cfg.w, H = cfg.h;
@@ -185,54 +237,51 @@
     var isStory = H > 1500;
     var k = isStory ? 1.12 : 1;
     var o = cfg.opts;
+    var themeId = cfg.theme || 'hall';
+    var th = themeFor(themeId, hall);
+    var photo = cfg.photoImg;
 
-    ctx.fillStyle = hall.ink;
+    ctx.fillStyle = th.ink;
     ctx.fillRect(0, 0, W, H);
 
-    // ---- background ----
-    var photo = cfg.photoImg;
-    if (photo && cfg.bg !== 'plain') {
+    if (photo && (themeId === 'photo' || themeId === 'softphoto' || themeId === 'topphoto')) {
       var pw = photo.width, ph = photo.height;
-      var scale = Math.max(W / pw, H / ph);
-      if (cfg.bg === 'top') scale = Math.max(W / pw, (H * 0.46) / ph);
+      var isTop = themeId === 'topphoto';
+      var scale = Math.max(W / pw, (isTop ? H * 0.46 : H) / ph);
       var dw = pw * scale, dh = ph * scale;
       var dx = (W - dw) / 2;
-      var dy = cfg.bg === 'top' ? 0 : (H - dh) / 2;
+      var dy = isTop ? 0 : (H - dh) / 2;
       ctx.save();
-      if (cfg.bg === 'soft') ctx.filter = 'blur(7px) saturate(1.05)';
+      if (themeId === 'softphoto') ctx.filter = 'blur(7px) saturate(1.05)';
       ctx.drawImage(photo, dx, dy, dw, dh);
       ctx.restore();
 
-      var grad;
-      if (cfg.bg === 'top') {
-        grad = ctx.createLinearGradient(0, 0, 0, H);
-        grad.addColorStop(0, 'rgba(10,8,5,.45)');
-        grad.addColorStop(0.30, 'rgba(10,8,5,.60)');
-        grad.addColorStop(0.52, 'rgba(10,8,5,.94)');
-        grad.addColorStop(1, hall.ink);
-      } else if (cfg.bg === 'soft') {
-        grad = ctx.createLinearGradient(0, 0, 0, H);
-        grad.addColorStop(0, 'rgba(10,8,5,.80)');
-        grad.addColorStop(0.5, 'rgba(10,8,5,.86)');
-        grad.addColorStop(1, 'rgba(10,8,5,.92)');
+      var grad = ctx.createLinearGradient(0, 0, 0, H);
+      if (isTop) {
+        grad.addColorStop(0, 'rgba(10,8,5,.42)');
+        grad.addColorStop(0.28, 'rgba(10,8,5,.58)');
+        grad.addColorStop(0.50, 'rgba(10,8,5,.94)');
+        grad.addColorStop(1, th.ink);
+      } else if (themeId === 'softphoto') {
+        grad.addColorStop(0, 'rgba(10,8,5,.82)');
+        grad.addColorStop(0.5, 'rgba(10,8,5,.88)');
+        grad.addColorStop(1, 'rgba(10,8,5,.93)');
       } else {
-        grad = ctx.createLinearGradient(0, 0, 0, H);
-        grad.addColorStop(0, 'rgba(10,8,5,.72)');
-        grad.addColorStop(0.42, 'rgba(10,8,5,.62)');
-        grad.addColorStop(0.72, 'rgba(10,8,5,.80)');
+        grad.addColorStop(0, 'rgba(10,8,5,.74)');
+        grad.addColorStop(0.42, 'rgba(10,8,5,.64)');
+        grad.addColorStop(0.72, 'rgba(10,8,5,.82)');
         grad.addColorStop(1, 'rgba(10,8,5,.94)');
       }
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
     } else {
-      var g0 = ctx.createRadialGradient(W / 2, H * 0.18, 20, W / 2, H * 0.18, H * 0.62);
-      g0.addColorStop(0, hall.glow); g0.addColorStop(0.6, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g0; ctx.fillRect(0, 0, W, H);
+      paintThemeBg(ctx, W, H, themeId, th, hall);
     }
 
     // vignette
     var v = ctx.createRadialGradient(W / 2, H / 2, H * 0.22, W / 2, H / 2, H * 0.8);
-    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)');
+    v.addColorStop(0, 'rgba(0,0,0,0)');
+    v.addColorStop(1, th.light ? 'rgba(90,60,40,.10)' : 'rgba(0,0,0,.55)');
     ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 
     // ---- block layout (optional elements, auto spacing) ----
@@ -240,18 +289,18 @@
     var names = cfg.names;
 
     if (o.hallTop) blocks.push({ h: 36 * k, gap: 4 * k, draw: function (y) {
-      ctx.fillStyle = hall.soft; ctx.font = '700 ' + Math.round(30 * k) + 'px ' + F;
+      ctx.fillStyle = th.soft; ctx.font = '700 ' + Math.round(30 * k) + 'px ' + F;
       ctx.fillText(hall.name, W / 2, y + 29 * k);
     }});
 
     if (o.ornament && o.ornament !== 'none') blocks.push({ h: 36 * k, gap: 10 * k, draw: function (y) {
-      ORNAMENTS[o.ornament](ctx, W / 2, y + 18 * k, 300 * k, hall.accent);
+      ORNAMENTS[o.ornament](ctx, W / 2, y + 18 * k, 300 * k, th.accent);
     }});
 
     if (o.title && cfg.title) {
       var ts = fitFont(ctx, cfg.title, W - 220, 46 * k, '700');
       blocks.push({ h: ts * 1.25, gap: 18 * k, draw: function (y) {
-        ctx.fillStyle = hall.soft; ctx.font = '700 ' + ts + 'px ' + F;
+        ctx.fillStyle = th.soft; ctx.font = '700 ' + ts + 'px ' + F;
         ctx.fillText(cfg.title, W / 2, y + ts * 0.95);
       }});
     }
@@ -263,10 +312,10 @@
           fitFont(ctx, names.bride, W - 200, 100 * k, '700')
         );
         blocks.push({ h: sz * 2.4, gap: 10 * k, draw: function (y) {
-          ctx.font = '700 ' + sz + 'px ' + F; ctx.fillStyle = '#F8F4EB';
+          ctx.font = '700 ' + sz + 'px ' + F; ctx.fillStyle = th.text;
           ctx.fillText(names.groom, W / 2, y + sz * 0.8);
-          if (o.ornament && o.ornament !== 'none') ORNAMENTS[o.ornament](ctx, W / 2, y + sz * 1.2, 140 * k, hall.accent);
-          ctx.font = '700 ' + sz + 'px ' + F; ctx.fillStyle = '#F8F4EB';
+          if (o.ornament && o.ornament !== 'none') ORNAMENTS[o.ornament](ctx, W / 2, y + sz * 1.2, 140 * k, th.accent);
+          ctx.font = '700 ' + sz + 'px ' + F; ctx.fillStyle = th.text;
           ctx.fillText(names.bride, W / 2, y + sz * 2.15);
         }});
       } else if (cfg.mode === 'families') {
@@ -277,14 +326,14 @@
           f2 ? fitFont(ctx, f2, W - 200, 90 * k, '700') : 90 * k
         );
         blocks.push({ h: f2 ? fsz * 2.25 : fsz * 1.1, gap: 10 * k, draw: function (y) {
-          ctx.font = '700 ' + fsz + 'px ' + F; ctx.fillStyle = '#F8F4EB';
+          ctx.font = '700 ' + fsz + 'px ' + F; ctx.fillStyle = th.text;
           ctx.fillText(f1, W / 2, y + fsz * 0.85);
           if (f2) ctx.fillText(f2, W / 2, y + fsz * 0.85 + fsz * 1.3);
         }});
       } else {
         var os = fitFont(ctx, names.groom, W - 200, 104 * k, '700');
         blocks.push({ h: os * 1.1, gap: 10 * k, draw: function (y) {
-          ctx.font = '700 ' + os + 'px ' + F; ctx.fillStyle = '#F8F4EB';
+          ctx.font = '700 ' + os + 'px ' + F; ctx.fillStyle = th.text;
           ctx.fillText(names.groom, W / 2, y + os * 0.85);
         }});
       }
@@ -293,37 +342,37 @@
     if (o.tagline && cfg.tagline) {
       var tgs = fitFont(ctx, cfg.tagline, W - 200, 28 * k, '400');
       blocks.push({ h: tgs * 1.3, gap: 16 * k, draw: function (y) {
-        ctx.fillStyle = 'rgba(245,241,232,.74)'; ctx.font = '400 ' + tgs + 'px ' + F;
+        ctx.fillStyle = th.sub; ctx.font = '400 ' + tgs + 'px ' + F;
         ctx.fillText(cfg.tagline, W / 2, y + tgs);
       }});
     }
 
     if (o.date && cfg.dateText) blocks.push({ h: 56 * k, gap: 30 * k, draw: function (y) {
-      ctx.fillStyle = hall.soft; ctx.font = '600 ' + Math.round(44 * k) + 'px ' + F;
+      ctx.fillStyle = th.soft; ctx.font = '600 ' + Math.round(44 * k) + 'px ' + F;
       ctx.fillText(cfg.dateText, W / 2, y + 42 * k);
     }});
 
     if (o.period && cfg.periodText) blocks.push({ h: 34 * k, gap: 8 * k, draw: function (y) {
-      ctx.fillStyle = 'rgba(245,241,232,.62)'; ctx.font = '400 ' + Math.round(27 * k) + 'px ' + F;
+      ctx.fillStyle = th.sub2; ctx.font = '400 ' + Math.round(27 * k) + 'px ' + F;
       ctx.fillText(cfg.periodText, W / 2, y + 25 * k);
     }});
 
     if (o.segments && cfg.segmentsText) blocks.push({ h: 32 * k, gap: 6 * k, draw: function (y) {
-      ctx.fillStyle = 'rgba(245,241,232,.48)'; ctx.font = '400 ' + Math.round(23 * k) + 'px ' + F;
+      ctx.fillStyle = th.sub3; ctx.font = '400 ' + Math.round(23 * k) + 'px ' + F;
       ctx.fillText(cfg.segmentsText, W / 2, y + 23 * k);
     }});
 
     if (o.ornamentBottom && o.ornament && o.ornament !== 'none') blocks.push({ h: 36 * k, gap: 34 * k, draw: function (y) {
-      ORNAMENTS[o.ornament](ctx, W / 2, y + 18 * k, 220 * k, hall.accent);
+      ORNAMENTS[o.ornament](ctx, W / 2, y + 18 * k, 220 * k, th.accent);
     }});
 
     if (o.hallBottom) blocks.push({ h: 34 * k, gap: 10 * k, draw: function (y) {
-      ctx.fillStyle = '#F8F4EB'; ctx.font = '700 ' + Math.round(30 * k) + 'px ' + F;
+      ctx.fillStyle = th.text; ctx.font = '700 ' + Math.round(30 * k) + 'px ' + F;
       ctx.fillText(hall.name, W / 2, y + 27 * k);
     }});
 
     if (o.location) blocks.push({ h: 32 * k, gap: 6 * k, draw: function (y) {
-      ctx.fillStyle = 'rgba(245,241,232,.58)'; ctx.font = '400 ' + Math.round(24 * k) + 'px ' + F;
+      ctx.fillStyle = th.sub2; ctx.font = '400 ' + Math.round(24 * k) + 'px ' + F;
       ctx.fillText('أبو الشيخ — السويس', W / 2, y + 24 * k);
     }});
 
@@ -331,10 +380,10 @@
     var total = 0;
     for (var i0 = 0; i0 < blocks.length; i0++) total += blocks[i0].h + (i0 ? blocks[i0].gap : 0);
     var startY = Math.max(90, (H - total) / 2);
-    if (cfg.bg === 'top' && photo) startY = Math.max(startY, H * 0.45);
+    if (cfg.theme === 'topphoto' && photo) startY = Math.max(startY, H * 0.45);
 
     // scrim behind the text for readability over photos
-    if (photo && cfg.bg !== 'plain') {
+    if (photo && (cfg.theme === 'photo' || cfg.theme === 'softphoto' || cfg.theme === 'topphoto')) {
       var sc = ctx.createRadialGradient(W / 2, startY + total / 2, 30, W / 2, startY + total / 2, Math.max(W * 0.62, total * 0.85));
       sc.addColorStop(0, 'rgba(8,6,4,.62)');
       sc.addColorStop(0.62, 'rgba(8,6,4,.38)');
@@ -344,13 +393,13 @@
     }
 
     // frame
-    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1.4;
+    ctx.strokeStyle = th.frame; ctx.lineWidth = 1.4;
     roundRect(ctx, 40, 40, W - 80, H - 80, 24); ctx.stroke();
-    ctx.save(); ctx.globalAlpha = .62; ctx.strokeStyle = hall.accent; ctx.lineWidth = 1.6;
+    ctx.save(); ctx.globalAlpha = .62; ctx.strokeStyle = th.accent; ctx.lineWidth = 1.6;
     roundRect(ctx, 58, 58, W - 116, H - 116, 18); ctx.stroke(); ctx.restore();
     var inset = 58;
     [[inset, inset], [W - inset, inset], [inset, H - inset], [W - inset, H - inset]].forEach(function (pt) {
-      diamond(ctx, pt[0], pt[1], 10, hall.accent);
+      diamond(ctx, pt[0], pt[1], 10, th.accent);
     });
 
     ctx.textAlign = 'center';
@@ -447,7 +496,7 @@
       title: 'دعوة زفاف',
       tagline: 'يتشرفون بدعوتكم لحضور حفل زفافهم',
       size: 'post',
-      bg: photos.length ? 'photo' : 'plain',
+      theme: photos.length ? 'photo' : 'hall',
       ornament: 'flourish',
       opts: { names: true, tagline: true, date: true, period: true, segments: true, hallTop: true, hallBottom: false, location: true, ornament: true, ornamentBottom: false, title: true }
     };
@@ -463,12 +512,16 @@
       { id: 'families', label: 'اسم العيلتين بس', hint: names.brideFamily ? ('عائلة ' + names.groomFamily + ' وعائلة ' + names.brideFamily) : ('عائلة ' + names.groomFamily), on: !!names.groomFamily }
     ];
 
-    var bgs = [
-      { id: 'photo', label: 'صورة القاعة', hint: 'كاملة ورا التصميم' },
-      { id: 'soft', label: 'صورة خفيفة', hint: 'مموّهة كنقشة' },
-      { id: 'top', label: 'صورة من فوق', hint: 'نص العلوي بس' },
-      { id: 'plain', label: 'بدون صورة', hint: 'خلفية سادة' }
-    ].filter(function (b) { return photos.length || b.id === 'plain'; });
+    var themes = [
+      { id: 'photo', label: 'صورة القاعة', hint: 'كاملة ورا التصميم', photo: true },
+      { id: 'softphoto', label: 'صورة خفيفة', hint: 'مموّهة كنقشة', photo: true },
+      { id: 'topphoto', label: 'صورة من فوق', hint: 'النص فوق بس', photo: true },
+      { id: 'hall', label: 'ألوان القاعة', hint: 'ذهبي أو بنفسجي' },
+      { id: 'noir', label: 'أسود هادي', hint: 'محايد وراقي' },
+      { id: 'gold', label: 'ذهبي', hint: 'دفء واحتفال' },
+      { id: 'pastel', label: 'ألوان طرية', hint: 'فاتح وهادي' },
+      { id: 'neutral', label: 'لأي مناسبة', hint: 'رمادي أزرق' }
+    ].filter(function (t) { return photos.length || !t.photo; });
 
     var orns = [
       { id: 'flourish', label: 'زخرفة ناعمة' },
@@ -513,8 +566,8 @@
       '<button type="button" class="hvi-chip" data-size="post">بوست<small><span dir="ltr">1080 × 1350</span></small></button>' +
       '<button type="button" class="hvi-chip" data-size="story">ستوري<small><span dir="ltr">1080 × 1920</span></small></button>' +
       '</div>' +
-      '<div class="hvi-lab">الخلفية</div><div class="hvi-chips">' +
-      bgs.map(function (b) { return '<button type="button" class="hvi-chip" data-bg="' + b.id + '">' + b.label + '<small>' + b.hint + '</small></button>'; }).join('') +
+      '<div class="hvi-lab">الخلفية — اختار اللي يليق بالمناسبة</div><div class="hvi-chips">' +
+      themes.map(function (b) { return '<button type="button" class="hvi-chip" data-theme="' + b.id + '">' + b.label + '<small>' + b.hint + '</small></button>'; }).join('') +
       '</div>' +
       '<div class="hvi-lab">الزخرفة</div><div class="hvi-chips">' +
       orns.map(function (x) { return '<button type="button" class="hvi-chip" data-orn="' + x.id + '">' + x.label + '</button>'; }).join('') +
@@ -541,7 +594,7 @@
       overlay.querySelectorAll('.hvi-opt').forEach(function (b) { b.classList.toggle('is-on', b.dataset.mode === state.mode); });
       overlay.querySelectorAll('.hvi-chip').forEach(function (b) {
         if (b.dataset.size) b.classList.toggle('is-on', b.dataset.size === state.size);
-        if (b.dataset.bg) b.classList.toggle('is-on', b.dataset.bg === state.bg);
+        if (b.dataset.theme) b.classList.toggle('is-on', b.dataset.theme === state.theme);
         if (b.dataset.orn) b.classList.toggle('is-on', b.dataset.orn === state.ornament);
       });
       overlay.querySelectorAll('.hvi-tog').forEach(function (b) { b.classList.toggle('is-on', !!state.opts[b.dataset.tog]); });
@@ -549,7 +602,7 @@
         w: 1080, h: state.size === 'story' ? 1920 : 1350,
         hallId: booking.hallId, mode: state.mode, names: names,
         dateText: dateTextFor(booking), periodText: periodTextFor(booking), segmentsText: segmentsTextFor(booking),
-        bg: state.bg, photoImg: photoImgs[state.bg] || null,
+        theme: state.theme, photoImg: photoImgs[state.theme] || null,
         title: state.title, tagline: state.tagline,
         opts: Object.assign({}, state.opts, { ornament: state.ornament })
       };
@@ -562,7 +615,7 @@
     overlay.querySelectorAll('.hvi-chip').forEach(function (b) {
       b.addEventListener('click', function () {
         if (b.dataset.size) state.size = b.dataset.size;
-        if (b.dataset.bg) { state.bg = b.dataset.bg; ensurePhoto(state.bg); }
+        if (b.dataset.theme) { state.theme = b.dataset.theme; ensurePhoto(state.theme); }
         if (b.dataset.orn) state.ornament = b.dataset.orn;
         paint();
       });
@@ -583,7 +636,8 @@
     overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
 
     function ensurePhoto(kind) {
-      if (kind === 'plain' || !photos.length || photoImgs[kind]) return Promise.resolve();
+      if (!photos.length || photoImgs[kind]) return Promise.resolve();
+      if (kind !== 'photo' && kind !== 'softphoto' && kind !== 'topphoto') return Promise.resolve();
       return loadImage(photos[0]).then(function (im) { photoImgs[kind] = im; paint(); });
     }
 
@@ -616,7 +670,7 @@
     });
 
     var ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
-    ready.then(function () { return ensurePhoto(state.bg); }).then(paint);
+    ready.then(function () { return ensurePhoto(state.theme); }).then(paint);
     paint();
   }
 
