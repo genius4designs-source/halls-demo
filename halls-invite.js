@@ -177,6 +177,71 @@
   };
 
 
+  /* ---------------- portrait frames ---------------- */
+  function frameFor(id, th) {
+    var P = {
+      gold: { ring: '#E3C062', ring2: 'rgba(255,247,228,.55)', style: 'ornate' },
+      noir: { ring: '#C7C7CE', ring2: 'rgba(199,199,206,.34)', style: 'slim' },
+      pastel: { ring: '#B98A63', ring2: 'rgba(185,138,99,.42)', style: 'soft' },
+      neutral: { ring: '#8FB2C6', ring2: 'rgba(143,178,198,.38)', style: 'slim' },
+      hall: { ring: th.accent, ring2: 'rgba(255,255,255,.30)', style: 'ornate' },
+      photo: { ring: '#F3E7C8', ring2: 'rgba(255,255,255,.42)', style: 'ornate' },
+      softphoto: { ring: '#F3E7C8', ring2: 'rgba(255,255,255,.40)', style: 'ornate' },
+      topphoto: { ring: '#F3E7C8', ring2: 'rgba(255,255,255,.40)', style: 'ornate' }
+    };
+    return P[id] || P.hall;
+  }
+
+  function drawPortrait(ctx, cx, cy, r, img, fr, k) {
+    ctx.save();
+
+    // soft dark halo so the frame reads on any background
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.55)';
+    ctx.shadowBlur = 18 * k;
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.beginPath(); ctx.arc(cx, cy, r + 4 * k, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.closePath();
+    ctx.save(); ctx.clip();
+    if (img) {
+      var s = Math.max((2 * r) / img.width, (2 * r) / img.height);
+      var dw = img.width * s, dh = img.height * s;
+      ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,.10)'; ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+    }
+    ctx.restore();
+
+    if (fr.style === 'ornate') {
+      // double ring + cardinal diamonds + a small crown of dots at the bottom
+      ctx.lineWidth = 3 * k; ctx.strokeStyle = fr.ring;
+      ctx.beginPath(); ctx.arc(cx, cy, r + 7 * k, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 1.1 * k; ctx.strokeStyle = fr.ring2;
+      ctx.beginPath(); ctx.arc(cx, cy, r + 16 * k, 0, Math.PI * 2); ctx.stroke();
+      [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(function (d) {
+        diamond(ctx, cx + d[0] * (r + 16 * k), cy + d[1] * (r + 16 * k), 4.6 * k, fr.ring);
+      });
+      [-0.34, 0, 0.34].forEach(function (o) {
+        ctx.beginPath();
+        ctx.arc(cx + o * r, cy + r * 0.94 + 15 * k, 1.9 * k, 0, Math.PI * 2);
+        ctx.fillStyle = fr.ring; ctx.fill();
+      });
+    } else if (fr.style === 'slim') {
+      // one hairline, set wide off the photo
+      ctx.lineWidth = 1.3 * k; ctx.strokeStyle = fr.ring;
+      ctx.beginPath(); ctx.arc(cx, cy, r + 13 * k, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      // soft: two close thin rings, gentle and warm
+      ctx.lineWidth = 1.8 * k; ctx.strokeStyle = fr.ring;
+      ctx.beginPath(); ctx.arc(cx, cy, r + 5 * k, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 1 * k; ctx.strokeStyle = fr.ring2;
+      ctx.beginPath(); ctx.arc(cx, cy, r + 11 * k, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   /* ---------------- background themes ---------------- */
   function themeFor(id, hall) {
     var T = {
@@ -302,6 +367,23 @@
       blocks.push({ h: ts * 1.25, gap: 18 * k, draw: function (y) {
         ctx.fillStyle = th.soft; ctx.font = '700 ' + ts + 'px ' + F;
         ctx.fillText(cfg.title, W / 2, y + ts * 0.95);
+      }});
+    }
+
+    if (o.photos && cfg.portraits && cfg.portraits.length) {
+      var plist = cfg.portraits.slice(0, 2);
+      var pn = plist.length;
+      var pd = (pn === 2 ? 226 : 292) * k;
+      var pfr = frameFor(themeId, th);
+      var pgap = 58 * k;
+      var ppad = 22 * k;
+      blocks.push({ h: pd + ppad * 2, gap: 24 * k, draw: function (y) {
+        var cy = y + ppad + pd / 2;
+        var totalW = pn === 2 ? (pd * 2 + pgap) : pd;
+        for (var pi = 0; pi < pn; pi++) {
+          var cx = W / 2 + totalW / 2 - pd / 2 - pi * (pd + pgap);
+          drawPortrait(ctx, cx, cy, pd / 2, plist[pi], pfr, k);
+        }
       }});
     }
 
@@ -448,8 +530,15 @@
     '.hvi-tog .hvi-box{width:17px;height:17px;border-radius:5px;border:2px solid #4A4655;flex:none;position:relative;}',
     '.hvi-tog.is-on .hvi-box{border-color:#D4AF37;background:#D4AF37;}',
     '.hvi-tog.is-on .hvi-box:after{content:"";position:absolute;left:4px;top:1px;width:5px;height:9px;border:2px solid #151004;border-top:0;border-right:0;transform:rotate(-45deg);}',
-    '.hvi-prev{margin-top:14px;border-radius:16px;overflow:hidden;border:1px solid #2A2833;background:#000;}',
-    '.hvi-prev canvas{display:block;width:100%;height:auto;}',
+    '.hvi-photos{display:flex;gap:9px;}',
+    '.hvi-slot{position:relative;flex:1;height:104px;border:1px dashed #3A3744;border-radius:14px;background:#191820;display:flex;align-items:center;justify-content:center;overflow:hidden;}',
+    '.hvi-slot.has{border-style:solid;border-color:#D4AF37;}',
+    '.hvi-add{width:100%;height:100%;background:none;border:0;color:#A79F92;font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;}',
+    '.hvi-add b{font-size:24px;line-height:1;font-weight:400;}',
+    '.hvi-add small{font-size:11.5px;}',
+    '.hvi-thumb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}',
+    '.hvi-rm{position:absolute;top:5px;left:5px;width:25px;height:25px;border-radius:50%;border:0;background:rgba(10,8,5,.8);color:#F5F1E8;font-size:16px;line-height:1;cursor:pointer;padding:0;}',
+    '.hvi-prev{margin-top:14px;border-radius:16px;overflow:hidden;border:1px solid #2A2833;background:#000;}',    '.hvi-prev canvas{display:block;width:100%;height:auto;}',
     '.hvi-acts{display:flex;gap:8px;margin-top:12px;}',
     '.hvi-main{flex:1;background:#D4AF37;color:#151004;border:0;border-radius:14px;padding:14px;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;}',
     '.hvi-ghost{flex:1;background:transparent;color:#F5F1E8;border:1px solid #3A3744;border-radius:14px;padding:14px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;}',
@@ -498,7 +587,9 @@
       size: 'post',
       theme: photos.length ? 'photo' : 'hall',
       ornament: 'flourish',
-      opts: { names: true, tagline: true, date: true, period: true, segments: true, hallTop: true, hallBottom: false, location: true, ornament: true, ornamentBottom: false, title: true }
+      opts: { names: true, tagline: true, date: true, period: true, segments: true, hallTop: true, hallBottom: false, location: true, ornament: true, ornamentBottom: false, title: true, photos: true },
+      pSrc: [null, null],
+      pImg: [null, null]
     };
     var photoImgs = {};
 
@@ -540,7 +631,8 @@
       { id: 'hallTop', label: 'اسم القاعة فوق' },
       { id: 'hallBottom', label: 'اسم القاعة تحت' },
       { id: 'location', label: 'اللوكيشن' },
-      { id: 'title', label: 'عنوان الدعوة' }
+      { id: 'title', label: 'عنوان الدعوة' },
+      { id: 'photos', label: 'الصور في البرواز' }
     ].filter(function (t) {
       if (t.id === 'period') return !!periodTextFor(booking);
       if (t.id === 'segments') return !!segmentsTextFor(booking);
@@ -571,6 +663,16 @@
       '</div>' +
       '<div class="hvi-lab">الزخرفة</div><div class="hvi-chips">' +
       orns.map(function (x) { return '<button type="button" class="hvi-chip" data-orn="' + x.id + '">' + x.label + '</button>'; }).join('') +
+      '</div>' +
+      '<div class="hvi-lab">صور شخصية في برواز — اختياري (صورة أو اتنين)</div><div class="hvi-photos">' +
+      [0, 1].map(function (i) {
+        return '<div class="hvi-slot" data-slot="' + i + '">' +
+          '<input class="hvi-file" id="hvi-f' + i + '" type="file" accept="image/*" hidden>' +
+          '<button type="button" class="hvi-add" data-pick="' + i + '"><b>+</b><small>' + (i ? 'صورة ٢' : 'صورة ١') + '</small></button>' +
+          '<img class="hvi-thumb" id="hvi-th' + i + '" alt="" hidden>' +
+          '<button type="button" class="hvi-rm" data-rm="' + i + '" hidden aria-label="شيل الصورة">×</button>' +
+          '</div>';
+      }).join('') +
       '</div>' +
       '<div class="hvi-lab">عناصر تظهر في الدعوة — شيل أي حاجة والمسافات هتتظبط لوحدها</div><div class="hvi-togs">' +
       togs.map(function (t) { return '<button type="button" class="hvi-tog" data-tog="' + t.id + '"><span class="hvi-box"></span><span>' + t.label + '</span></button>'; }).join('') +
@@ -604,6 +706,7 @@
         dateText: dateTextFor(booking), periodText: periodTextFor(booking), segmentsText: segmentsTextFor(booking),
         theme: state.theme, photoImg: photoImgs[state.theme] || null,
         title: state.title, tagline: state.tagline,
+        portraits: [state.pImg[0], state.pImg[1]].filter(function (x) { return !!x; }),
         opts: Object.assign({}, state.opts, { ornament: state.ornament })
       };
       drawInvite(canvas, cfg);
@@ -635,8 +738,52 @@
     overlay.querySelector('.hvi-x').addEventListener('click', function () { overlay.remove(); });
     overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
 
-    function ensurePhoto(kind) {
-      if (!photos.length || photoImgs[kind]) return Promise.resolve();
+    function slotEls(i) {
+      return {
+        box: overlay.querySelector('[data-slot="' + i + '"]'),
+        file: overlay.querySelector('#hvi-f' + i),
+        thumb: overlay.querySelector('#hvi-th' + i),
+        add: overlay.querySelector('[data-pick="' + i + '"]'),
+        rm: overlay.querySelector('[data-rm="' + i + '"]')
+      };
+    }
+    function syncSlot(i) {
+      var e = slotEls(i);
+      if (state.pSrc[i]) {
+        e.thumb.src = state.pSrc[i]; e.thumb.hidden = false;
+        e.add.style.display = 'none'; e.rm.hidden = false;
+        e.box.classList.add('has');
+      } else {
+        e.thumb.removeAttribute('src'); e.thumb.hidden = true;
+        e.add.style.display = ''; e.rm.hidden = true;
+        e.box.classList.remove('has');
+      }
+    }
+    [0, 1].forEach(function (i) {
+      var e = slotEls(i);
+      e.add.addEventListener('click', function () { e.file.click(); });
+      e.file.addEventListener('change', function () {
+        var f = e.file.files && e.file.files[0];
+        if (!f) return;
+        var rd = new FileReader();
+        rd.onload = function () {
+          loadImage(rd.result).then(function (im) {
+            if (!im) { e.file.value = ''; return; }
+            state.pSrc[i] = rd.result; state.pImg[i] = im;
+            state.opts.photos = true;
+            syncSlot(i); paint();
+            e.file.value = '';
+          });
+        };
+        rd.readAsDataURL(f);
+      });
+      e.rm.addEventListener('click', function () {
+        state.pSrc[i] = null; state.pImg[i] = null;
+        syncSlot(i); paint();
+      });
+    });
+
+    function ensurePhoto(kind) {      if (!photos.length || photoImgs[kind]) return Promise.resolve();
       if (kind !== 'photo' && kind !== 'softphoto' && kind !== 'topphoto') return Promise.resolve();
       return loadImage(photos[0]).then(function (im) { photoImgs[kind] = im; paint(); });
     }
