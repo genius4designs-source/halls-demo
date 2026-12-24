@@ -197,15 +197,15 @@
       var s1 = fitFont(ctx, n1, maxW, 100 * k, '700', F);
       var s2 = fitFont(ctx, n2, maxW, 100 * k, '700', F);
       var sz = Math.min(s1, s2);
+      var half = sz * 1.0;
       ctx.font = '700 ' + sz + 'px ' + F;
-      var lineH = sz * 1.34;
       ctx.fillStyle = '#F7F3EA';
-      ctx.fillText(n1, W / 2, centerY - lineH * 0.18);
-      ornament(ctx, W / 2, centerY + lineH * 0.395, 130 * k, hall.accent, 14 * k);
-      ctx.fillStyle = '#F7F3EA';
+      ctx.fillText(n1, W / 2, centerY - half);
+      ornament(ctx, W / 2, centerY, 150 * k, hall.accent, 16 * k);
       ctx.font = '700 ' + sz + 'px ' + F;
-      ctx.fillText(n2, W / 2, centerY + lineH * 0.95);
-      var tagY = centerY + lineH * 1.55;
+      ctx.fillStyle = '#F7F3EA';
+      ctx.fillText(n2, W / 2, centerY + half);
+      var tagY = centerY + half + sz * 0.95;
       ctx.fillStyle = 'rgba(245,241,232,.72)';
       ctx.font = '400 ' + Math.round(28 * k) + 'px ' + F;
       ctx.fillText('يتشرفون بدعوتكم لحضور حفل زفافهم', W / 2, tagY);
@@ -216,13 +216,16 @@
       var fs = fitFont(ctx, f1, maxW, 90 * k, '700', F);
       var fs2 = f2 ? fitFont(ctx, f2, maxW, 90 * k, '700', F) : fs;
       var fsz = Math.min(fs, fs2);
-      var fH = fsz * 1.3;
+      var fhalf = f2 ? fsz * 0.95 : 0;
       ctx.fillStyle = '#F7F3EA';
       ctx.font = '700 ' + fsz + 'px ' + F;
-      var baseY = f2 ? centerY - fH * 0.15 : centerY + fH * 0.35;
-      ctx.fillText(f1, W / 2, baseY);
-      if (f2) { ctx.fillText(f2, W / 2, baseY + fH); }
-      var tagY2 = (f2 ? baseY + fH : baseY) + fH * 0.75;
+      if (f2) {
+        ctx.fillText(f1, W / 2, centerY - fhalf);
+        ctx.fillText(f2, W / 2, centerY + fhalf);
+      } else {
+        ctx.fillText(f1, W / 2, centerY + fsz * 0.3);
+      }
+      var tagY2 = (f2 ? centerY + fhalf : centerY + fsz * 0.3) + fsz * 0.92;
       ctx.fillStyle = 'rgba(245,241,232,.72)';
       ctx.font = '400 ' + Math.round(28 * k) + 'px ' + F;
       ctx.fillText('يتشرفون بدعوتكم لحضور حفل زفاف أبنائهم', W / 2, tagY2);
@@ -233,10 +236,11 @@
       ctx.fillStyle = '#F7F3EA';
       ctx.font = '700 ' + os + 'px ' + F;
       ctx.fillText(only, W / 2, centerY + os * 0.3);
+      var tagY3 = centerY + os * 0.3 + os * 0.92;
       ctx.fillStyle = 'rgba(245,241,232,.72)';
       ctx.font = '400 ' + Math.round(28 * k) + 'px ' + F;
-      ctx.fillText('يتشرف بدعوتكم لحضور حفل زفافه', W / 2, centerY + os * 0.3 + 62 * k);
-      afterY = centerY + os * 0.3 + 62 * k;
+      ctx.fillText('يتشرف بدعوتكم لحضور حفل زفافه', W / 2, tagY3);
+      afterY = tagY3;
     }
 
     // date
