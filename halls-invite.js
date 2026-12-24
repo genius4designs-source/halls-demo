@@ -2183,7 +2183,7 @@ module.exports = QRCode;
       overlay.querySelectorAll('.hvi-tog').forEach(function (b) { b.classList.toggle('is-on', !!state.opts[b.dataset.tog]); });
       var bgWrap = overlay.querySelector('#hvi-bgwrap');
       if (bgWrap) bgWrap.hidden = state.theme !== 'own';
-      if (!ORNAMENTS[state.ornament]) state.ornament = 'flourish';
+      if (state.ornament !== 'none' && !ORNAMENTS[state.ornament]) state.ornament = 'flourish';
       var cfg = {
         w: 1080, h: state.size === 'story' ? 1920 : 1350,
         hallId: state.hallId, mode: state.mode, names: names,
