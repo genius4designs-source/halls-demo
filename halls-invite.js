@@ -1941,10 +1941,11 @@ module.exports = QRCode;
 
   function openModal(booking) {
     var names = splitNames(booking.couple);
-    var hall = HALLS[booking.hallId] || HALLS.palace;
     var photos = hallPhotos();
-    var hallInfo = hallInfoFor(booking.hallId);
+    var hallInfo = hallInfoFor(booking.hallId || 'palace');
     var state = {
+      hallId: booking.hallId || 'palace',
+      dateText: dateTextFor(booking),
       mode: names.bride ? 'couple' : 'groom',
       title: 'دعوة زفاف',
       tagline: '',
@@ -1963,6 +1964,7 @@ module.exports = QRCode;
       font: 'plex'
     };
     var photoImgs = {};
+    function hallNow() { return HALLS[state.hallId] || HALLS.palace; }
 
     var overlay = document.createElement('div');
     overlay.className = 'hvi-overlay';
@@ -2016,7 +2018,12 @@ module.exports = QRCode;
 
     overlay.innerHTML =
       '<div class="hvi-sheet" role="dialog" aria-modal="true" aria-label="اعمل دعوة">' +
-      '<div class="hvi-head"><div class="hvi-title">اعمل دعوة — ' + hall.name + '</div><button type="button" class="hvi-x" aria-label="إغلاق">×</button></div>' +
+      '<div class="hvi-head"><div class="hvi-title">اعمل دعوة — ' + hallNow().name + '</div><button type="button" class="hvi-x" aria-label="إغلاق">×</button></div>' +
+      '<div class="hvi-lab">القاعة</div><div class="hvi-chips">' +
+      Object.keys(HALLS).map(function (h) { return '<button type="button" class="hvi-chip" data-hall="' + h + '">' + HALLS[h].name + '</button>'; }).join('') +
+      '</div>' +
+      '<div class="hvi-lab">التاريخ — اكتبه أو سيبه فاضي</div>' +
+      '<input class="hvi-input" id="hvi-date" type="text" value="' + state.dateText + '" placeholder="مثال: الجمعة ٤ ديسمبر ٢٠٢٦">' +
       '<div class="hvi-lab">عنوان الدعوة — اكتب اللي تحبه</div>' +
       '<input class="hvi-input" id="hvi-title" type="text" value="دعوة زفاف" placeholder="دعوة زفاف / يوم اليتيم / مؤتمر ...">' +
       '<div class="hvi-chips hvi-presets">' +
@@ -2031,7 +2038,7 @@ module.exports = QRCode;
       '<div class="hvi-lab">سطر إضافي / دعاء — اختياري</div>' +
       '<input class="hvi-input" id="hvi-extra" type="text" value="" placeholder="مثال: «اللهم بارك لهما» أو آية أو أي سطر">' +
       '<div class="hvi-lab">اسم القاعة (بيظهر فوق وتحت)</div>' +
-      '<input class="hvi-input" id="hvi-hall" type="text" value="' + hall.name + '">' +
+      '<input class="hvi-input" id="hvi-hall" type="text" value="' + hallNow().name + '">' +
       '<div class="hvi-lab">اللوكيشن — اكتب المكان بنفسك</div>' +
       '<input class="hvi-input" id="hvi-loc" type="text" value="' + state.location + '" placeholder="مكان القاعة أو لينك جوجل ماب">' +
       '<div class="hvi-lab">وقت الحفل — اكتبه أو سيبه فاضي</div>' +
@@ -2107,25 +2114,28 @@ module.exports = QRCode;
       if (mpEl) state.mapLink = mpEl.value;
       var exEl = overlay.querySelector('#hvi-extra');
       if (exEl) state.extra = exEl.value;
-      saveHallInfo(booking.hallId, { location: norm(state.location), mapLink: norm(state.mapLink) });
+      var dtEl = overlay.querySelector('#hvi-date');
+      if (dtEl) state.dateText = dtEl.value;
+      saveHallInfo(state.hallId, { location: norm(state.location), mapLink: norm(state.mapLink) });
       overlay.querySelectorAll('.hvi-opt').forEach(function (b) { b.classList.toggle('is-on', b.dataset.mode === state.mode); });
       overlay.querySelectorAll('.hvi-chip').forEach(function (b) {
         if (b.dataset.size) b.classList.toggle('is-on', b.dataset.size === state.size);
         if (b.dataset.theme) b.classList.toggle('is-on', b.dataset.theme === state.theme);
         if (b.dataset.orn) b.classList.toggle('is-on', b.dataset.orn === state.ornament);
         if (b.dataset.font) b.classList.toggle('is-on', b.dataset.font === state.font);
+        if (b.dataset.hall) b.classList.toggle('is-on', b.dataset.hall === state.hallId);
       });
       overlay.querySelectorAll('.hvi-tog').forEach(function (b) { b.classList.toggle('is-on', !!state.opts[b.dataset.tog]); });
       var cfg = {
         w: 1080, h: state.size === 'story' ? 1920 : 1350,
-        hallId: booking.hallId, mode: state.mode, names: names,
+        hallId: state.hallId, mode: state.mode, names: names,
         n1: norm(state.n1), n2: norm(state.n2), hallName: norm(state.hallName),
         locationText: isUrl(state.location) ? '' : norm(state.location),
         extraText: norm(state.extra),
         timeText: norm(state.timeText), rsvpText: norm(state.rsvp),
         qrText: qrTarget(),
         fontFamily: (FONTS[state.font] || FONTS.plex).css,
-        dateText: dateTextFor(booking), periodText: periodTextFor(booking), segmentsText: segmentsTextFor(booking),
+        dateText: norm(state.dateText), periodText: periodTextFor(booking), segmentsText: segmentsTextFor(booking),
         theme: state.theme, photoImg: photoImgs[state.theme] || null,
         title: state.title, tagline: state.tagline,
         portraits: [state.pImg[0], state.pImg[1]].filter(function (x) { return !!x; }),
@@ -2143,6 +2153,19 @@ module.exports = QRCode;
         if (b.dataset.size) state.size = b.dataset.size;
         if (b.dataset.theme) { state.theme = b.dataset.theme; ensurePhoto(state.theme); }
         if (b.dataset.orn) state.ornament = b.dataset.orn;
+        if (b.dataset.hall) {
+          state.hallId = b.dataset.hall;
+          var hi = hallInfoFor(state.hallId);
+          state.location = hi.location; state.mapLink = hi.mapLink;
+          var locEl2 = overlay.querySelector('#hvi-loc'); if (locEl2) locEl2.value = hi.location;
+          var mapEl2 = overlay.querySelector('#hvi-map'); if (mapEl2) mapEl2.value = hi.mapLink;
+          var hallEl2 = overlay.querySelector('#hvi-hall'); if (hallEl2) hallEl2.value = HALLS[state.hallId].name;
+          var titleEl2 = overlay.querySelector('.hvi-title');
+          if (titleEl2) titleEl2.textContent = 'اعمل دعوة — ' + HALLS[state.hallId].name;
+          loadImage(LOGOS[state.hallId] || LOGOS.palace).then(function (im) { state.logoImg = im; paint(); });
+          paint();
+          return;
+        }
         if (b.dataset.font) {
           state.font = b.dataset.font;
           var fam = FONTS[state.font].css.split(',')[0].trim();
@@ -2166,7 +2189,7 @@ module.exports = QRCode;
     function onType() { clearTimeout(deb); deb = setTimeout(paint, 180); }
     if (titleEl) titleEl.addEventListener('input', onType);
     if (tagEl) tagEl.addEventListener('input', onType);
-    ['#hvi-n1', '#hvi-n2', '#hvi-hall', '#hvi-loc', '#hvi-time', '#hvi-rsvp', '#hvi-map', '#hvi-extra'].forEach(function (sel) {
+    ['#hvi-n1', '#hvi-n2', '#hvi-hall', '#hvi-loc', '#hvi-time', '#hvi-rsvp', '#hvi-map', '#hvi-extra', '#hvi-date'].forEach(function (sel) {
       var el = overlay.querySelector(sel);
       if (el) el.addEventListener('input', onType);
     });
@@ -2230,7 +2253,7 @@ module.exports = QRCode;
       // أسماء ملفات بحروف إنجليزية: كروم بيحوّل الاسم العربي لـ"download" من غير امتداد
       var d = String(booking.date || '').replace(/-/g, '');
       var who = norm(state.n2) ? 'two-names' : 'one-name';
-      return 'invite-' + who + '-' + (booking.hallId || 'hall') + (d ? '-' + d : '') + '-' + state.size + '.png';
+      return 'invite-' + who + '-' + (state.hallId || 'hall') + (d ? '-' + d : '') + '-' + state.size + '.png';
     }
 
     overlay.querySelector('#hvi-dl').addEventListener('click', function () {
@@ -2251,7 +2274,7 @@ module.exports = QRCode;
       canvas.toBlob(function (blob) {
         var file = new File([blob], fileName(), { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          navigator.share({ files: [file], title: 'دعوة زفاف — ' + hall.name }).catch(function () {});
+          navigator.share({ files: [file], title: state.title + ' — ' + hallNow().name }).catch(function () {});
         }
       }, 'image/png');
     });
@@ -2263,7 +2286,7 @@ module.exports = QRCode;
         document.fonts.load(w + ' 40px "Hvi Kufi"').catch(function () {});
       });
     }
-    var logoP = loadImage(LOGOS[booking.hallId] || LOGOS.palace).then(function (im) {
+    var logoP = loadImage(LOGOS[state.hallId] || LOGOS.palace).then(function (im) {
       state.logoImg = im; paint();
     });
     ready.then(function () { return ensurePhoto(state.theme); }).then(paint);
@@ -2287,12 +2310,28 @@ module.exports = QRCode;
     actions.appendChild(btn);
   }
 
+  function injectFab() {
+    var app = document.querySelector('.halls-app');
+    if (!app || app.querySelector('.hvi-fab')) return;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'halls-theme hvi-fab';
+    b.style.bottom = '50px';
+    b.style.zIndex = '70';
+    b.textContent = 'اعمل دعوة';
+    b.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      openModal({ couple: '', hallId: 'palace', date: null, periods: [], segments: [], free: true });
+    });
+    app.appendChild(b);
+  }
+
   var t = null;
-  function schedule() { if (t) return; t = setTimeout(function () { t = null; inject(); }, 120); }
+  function schedule() { if (t) return; t = setTimeout(function () { t = null; inject(); injectFab(); }, 120); }
 
   injectCSS();
   if (document.readyState !== 'loading') schedule();
   document.addEventListener('DOMContentLoaded', schedule);
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
-  setInterval(inject, 1200);
+  setInterval(function () { inject(); injectFab(); }, 1200);
 })();
