@@ -1869,7 +1869,18 @@ module.exports = QRCode;
   /* ---------------- UI ---------------- */
   var CSS = [
     '.hvi-overlay{position:fixed;inset:0;background:rgba(0,0,0,.74);backdrop-filter:blur(6px);z-index:99999;display:flex;align-items:flex-end;justify-content:center;}',
-    '.hvi-sheet{width:100%;max-width:540px;max-height:94vh;overflow:auto;background:#111014;border:1px solid rgba(212,175,55,.35);border-radius:22px 22px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));color:#F5F1E8;font-family:"Plex Arabic",system-ui,sans-serif;direction:rtl;}',
+    '.hvi-sheet{width:100%;max-width:540px;max-height:94vh;overflow:auto;background:#111014;border:1px solid rgba(212,175,55,.35);border-radius:22px 22px 0 0;padding:0 14px calc(16px + env(safe-area-inset-bottom));color:#F5F1E8;font-family:"Plex Arabic",system-ui,sans-serif;direction:rtl;}',
+    '.hvi-bar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:8px;margin:0 -14px 10px;padding:12px 14px;background:#111014;border-bottom:1px solid rgba(212,175,55,.22);}',
+    '.hvi-back{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:12px;border:1px solid rgba(212,175,55,.35);background:#1a1820;color:#E4B45E;font-size:20px;line-height:1;cursor:pointer;}',
+    '.hvi-bar-t{flex:1;font-size:16px;font-weight:700;text-align:right;}',
+    '.hvi-confirm[hidden]{display:none;}',
+    '.hvi-confirm{position:fixed;inset:0;z-index:100001;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);}',
+    '.hvi-confirm-card{width:100%;max-width:320px;background:#14121a;border:1px solid rgba(212,175,55,.35);border-radius:18px;padding:18px;text-align:center;color:#F5F1E8;}',
+    '.hvi-confirm-card p{margin:0 0 14px;font-size:14px;line-height:1.6;}',
+    '.hvi-confirm-acts{display:flex;gap:8px;}',
+    '.hvi-confirm-acts button{flex:1;padding:12px;border-radius:13px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;}',
+    '#hvi-confirm-exit{background:transparent;border:1px solid #5a2b2b;color:#f0a6a6;}',
+    '#hvi-confirm-stay{background:linear-gradient(180deg,#E4B45E,#d7a94f);border:0;color:#14100a;}',
     '.hvi-sheet *{box-sizing:border-box;}',
     '.hvi-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}',
     '.hvi-title{font-size:18px;font-weight:700;}',
@@ -2032,7 +2043,7 @@ module.exports = QRCode;
 
     overlay.innerHTML =
       '<div class="hvi-sheet" role="dialog" aria-modal="true" aria-label="اعمل دعوة">' +
-      '<div class="hvi-head"><div class="hvi-title">اعمل دعوة — ' + hallNow().name + '</div><button type="button" class="hvi-x" aria-label="إغلاق">×</button></div>' +
+      '<div class="hvi-bar"><button type="button" class="hvi-back" id="hvi-back" aria-label="رجوع"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><span class="hvi-bar-t">اعمل دعوة</span><button type="button" class="hvi-x" id="hvi-x" aria-label="إغلاق">×</button></div>' +
       '<div class="hvi-lab">القاعة</div><div class="hvi-chips">' +
       Object.keys(HALLS).map(function (h) { return '<button type="button" class="hvi-chip" data-hall="' + h + '">' + (h === 'custom' ? 'مكان تاني' : HALLS[h].name) + '</button>'; }).join('') +
       '</div>' +
@@ -2102,7 +2113,11 @@ module.exports = QRCode;
       '<button type="button" class="hvi-ghost" id="hvi-copytxt">انسخ النص</button></div>' +
       '<div class="hvi-note" id="hvi-share-note" hidden>الصورة اتنزّلت على جهازك — دوس «ابعتها واتساب» وارفقها من المعرض.</div>' +
       '<div class="hvi-note">' + (photos.length ? 'الخلفية من صور القاعة اللي في النظام.' : 'مفيش صور محفوظة للقاعة دي — الخلفية سادة.') + ' الصورة بتتولد على الجهاز، مفيش نت مطلوب.</div>' +
-      '</div>';
+      '</div>' +
+      '<div class="hvi-confirm" id="hvi-confirm" hidden><div class="hvi-confirm-card">' +
+      '<p>هتخرج من غير ما تحفظ؟</p>' +
+      '<div class="hvi-confirm-acts"><button type="button" id="hvi-confirm-stay">كمل</button><button type="button" id="hvi-confirm-exit">اخرج</button></div>' +
+      '</div></div>';
 
     document.body.appendChild(overlay);
     injectCSS();
@@ -2380,6 +2395,50 @@ module.exports = QRCode;
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(function () {});
       copyBtn.textContent = 'اتنسخ ✓';
       setTimeout(function () { copyBtn.textContent = 'انسخ النص'; }, 1800);
+    });
+
+    var dirty = false;
+    var confirmEl = overlay.querySelector('#hvi-confirm');
+    overlay.addEventListener('input', function () { dirty = true; }, true);
+    overlay.addEventListener('change', function () { dirty = true; }, true);
+    overlay.addEventListener('click', function (ev) {
+      var t = ev.target;
+      if (!t || !t.closest) return;
+      if (t.closest('.hvi-bar') || t.closest('.hvi-confirm')) return;
+      if (t.closest('#hvi-dl, #hvi-share, #hvi-wa, #hvi-copytxt, #hvi-share2, #hvi-canvas')) return;
+      dirty = true;
+    }, true);
+    function goHomeIfInside() {
+      var app = document.querySelector('.halls-app');
+      if (!app) return;
+      var all = [].slice.call(document.querySelectorAll('button, a, [role="button"]'));
+      var home = all.filter(function (b) {
+        return b.offsetParent !== null && /^\s*الرئيسية\s*$/.test((b.textContent || '').trim());
+      })[0];
+      if (home) home.click();
+    }
+    function closeOverlay(force) {
+      if (!force && dirty) { if (confirmEl) confirmEl.hidden = false; return; }
+      if (confirmEl) confirmEl.hidden = true;
+      overlay.remove();
+      goHomeIfInside();
+    }
+    var backBtn = overlay.querySelector('#hvi-back');
+    var xBtn = overlay.querySelector('#hvi-x');
+    if (backBtn) backBtn.addEventListener('click', function (e) { e.preventDefault(); closeOverlay(false); });
+    if (xBtn) xBtn.addEventListener('click', function (e) { e.preventDefault(); closeOverlay(false); });
+    if (confirmEl) {
+      var ex = confirmEl.querySelector('#hvi-confirm-exit');
+      var st = confirmEl.querySelector('#hvi-confirm-stay');
+      if (ex) ex.addEventListener('click', function () { closeOverlay(true); });
+      if (st) st.addEventListener('click', function () { confirmEl.hidden = true; });
+      confirmEl.addEventListener('click', function (ev) { if (ev.target === confirmEl) confirmEl.hidden = true; });
+    }
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return;
+      if (!document.body.contains(overlay)) return;
+      if (confirmEl && !confirmEl.hidden) { confirmEl.hidden = true; return; }
+      closeOverlay(false);
     });
 
     var ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
