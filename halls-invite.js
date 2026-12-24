@@ -359,9 +359,9 @@
     var blocks = [];
     var names = cfg.names;
 
-    if (o.hallTop) blocks.push({ h: 36 * k, gap: 4 * k, draw: function (y) {
+    if (o.hallTop && cfg.hallName) blocks.push({ h: 36 * k, gap: 4 * k, draw: function (y) {
       ctx.fillStyle = th.soft; ctx.font = '700 ' + Math.round(30 * k) + 'px ' + F;
-      ctx.fillText(hall.name, W / 2, y + 29 * k);
+      ctx.fillText(cfg.hallName, W / 2, y + 29 * k);
     }});
 
     if (o.ornament && o.ornament !== 'none') blocks.push({ h: 36 * k, gap: 10 * k, draw: function (y) {
@@ -393,36 +393,26 @@
       }});
     }
 
-    if (o.names) {
-      if (cfg.mode === 'couple') {
-        var sz = Math.min(
-          fitFont(ctx, names.groom, W - 200, 100 * k, '700'),
-          fitFont(ctx, names.bride, W - 200, 100 * k, '700')
+    if (o.names && ((cfg.n1 && cfg.n1.length) || (cfg.n2 && cfg.n2.length))) {
+      var l1 = cfg.n1 || '', l2 = cfg.n2 || '';
+      if (l1 && l2) {
+        var nsz = Math.min(
+          fitFont(ctx, l1, W - 200, 100 * k, '700'),
+          fitFont(ctx, l2, W - 200, 100 * k, '700')
         );
-        blocks.push({ h: sz * 2.4, gap: 10 * k, draw: function (y) {
-          ctx.font = '700 ' + sz + 'px ' + F; ctx.fillStyle = th.text;
-          ctx.fillText(names.groom, W / 2, y + sz * 0.8);
-          if (o.ornament && o.ornament !== 'none') ORNAMENTS[o.ornament](ctx, W / 2, y + sz * 1.2, 140 * k, th.accent);
-          ctx.font = '700 ' + sz + 'px ' + F; ctx.fillStyle = th.text;
-          ctx.fillText(names.bride, W / 2, y + sz * 2.15);
-        }});
-      } else if (cfg.mode === 'families') {
-        var f1 = 'عائلة ' + (names.groomFamily || '');
-        var f2 = names.brideFamily ? 'وعائلة ' + names.brideFamily : '';
-        var fsz = Math.min(
-          fitFont(ctx, f1, W - 200, 90 * k, '700'),
-          f2 ? fitFont(ctx, f2, W - 200, 90 * k, '700') : 90 * k
-        );
-        blocks.push({ h: f2 ? fsz * 2.25 : fsz * 1.1, gap: 10 * k, draw: function (y) {
-          ctx.font = '700 ' + fsz + 'px ' + F; ctx.fillStyle = th.text;
-          ctx.fillText(f1, W / 2, y + fsz * 0.85);
-          if (f2) ctx.fillText(f2, W / 2, y + fsz * 0.85 + fsz * 1.3);
+        blocks.push({ h: nsz * 2.4, gap: 10 * k, draw: function (y) {
+          ctx.font = '700 ' + nsz + 'px ' + F; ctx.fillStyle = th.text;
+          ctx.fillText(l1, W / 2, y + nsz * 0.8);
+          if (o.ornament && o.ornament !== 'none') ORNAMENTS[o.ornament](ctx, W / 2, y + nsz * 1.2, 140 * k, th.accent);
+          ctx.font = '700 ' + nsz + 'px ' + F; ctx.fillStyle = th.text;
+          ctx.fillText(l2, W / 2, y + nsz * 2.15);
         }});
       } else {
-        var os = fitFont(ctx, names.groom, W - 200, 104 * k, '700');
-        blocks.push({ h: os * 1.1, gap: 10 * k, draw: function (y) {
-          ctx.font = '700 ' + os + 'px ' + F; ctx.fillStyle = th.text;
-          ctx.fillText(names.groom, W / 2, y + os * 0.85);
+        var one = l1 || l2;
+        var osz = fitFont(ctx, one, W - 200, 104 * k, '700');
+        blocks.push({ h: osz * 1.1, gap: 10 * k, draw: function (y) {
+          ctx.font = '700 ' + osz + 'px ' + F; ctx.fillStyle = th.text;
+          ctx.fillText(one, W / 2, y + osz * 0.85);
         }});
       }
     }
@@ -454,14 +444,14 @@
       ORNAMENTS[o.ornament](ctx, W / 2, y + 18 * k, 220 * k, th.accent);
     }});
 
-    if (o.hallBottom) blocks.push({ h: 34 * k, gap: 10 * k, draw: function (y) {
+    if (o.hallBottom && cfg.hallName) blocks.push({ h: 34 * k, gap: 10 * k, draw: function (y) {
       ctx.fillStyle = th.text; ctx.font = '700 ' + Math.round(30 * k) + 'px ' + F;
-      ctx.fillText(hall.name, W / 2, y + 27 * k);
+      ctx.fillText(cfg.hallName, W / 2, y + 27 * k);
     }});
 
-    if (o.location) blocks.push({ h: 32 * k, gap: 6 * k, draw: function (y) {
+    if (o.location && cfg.locationText) blocks.push({ h: 32 * k, gap: 6 * k, draw: function (y) {
       ctx.fillStyle = th.sub2; ctx.font = '400 ' + Math.round(24 * k) + 'px ' + F;
-      ctx.fillText('أبو الشيخ — السويس', W / 2, y + 24 * k);
+      ctx.fillText(cfg.locationText, W / 2, y + 24 * k);
     }});
 
 
@@ -601,7 +591,8 @@
     var state = {
       mode: names.bride ? 'couple' : 'groom',
       title: 'دعوة زفاف',
-      tagline: 'يتشرفون بدعوتكم لحضور حفل زفافهم',
+      tagline: '',
+      location: 'أبو الشيخ — السويس',
       size: 'post',
       theme: photos.length ? 'photo' : 'hall',
       ornament: 'flourish',
@@ -666,13 +657,16 @@
       '<div class="hvi-chips hvi-presets">' +
       ['دعوة زفاف', 'حفل زفاف', 'يوم اليتيم', 'مؤتمر', 'حفل عشاء'].map(function (t) { return '<button type="button" class="hvi-chip" data-preset="' + t + '">' + t + '</button>'; }).join('') +
       '</div>' +
-      '<div class="hvi-lab">الاسم / الجهة اللي تظهر</div>' +
-      modes.map(function (m) {
-        return '<button type="button" class="hvi-opt" data-mode="' + m.id + '"' + (m.on ? '' : ' disabled') + '>' +
-          '<span class="hvi-dot"></span><span><b>' + m.label + '</b><span>' + m.hint + '</span></span></button>';
-      }).join('') +
-      '<div class="hvi-lab">سطر الدعوة — تعدله أو تشيله</div>' +
-      '<input class="hvi-input" id="hvi-tag" type="text" value="' + state.tagline + '" placeholder="سطر تحت الأسماء">' +
+      '<div class="hvi-lab">الأسماء — اكتب اسم واحد أو اتنين، أو سيبه فاضي</div>' +
+      '<input class="hvi-input" id="hvi-n1" type="text" value="' + (names.groom || '') + '" placeholder="الاسم الأول (مثال: الشيخ محمد عبد الله)">' +
+      '<div style="height:7px"></div>' +
+      '<input class="hvi-input" id="hvi-n2" type="text" value="' + (names.bride || '') + '" placeholder="الاسم التاني (اختياري)">' +
+      '<div class="hvi-lab">سطر الدعوة — اكتبه أو سيبه فاضي</div>' +
+      '<input class="hvi-input" id="hvi-tag" type="text" value="' + state.tagline + '" placeholder="سطر تحت الأسماء — فاضي افتراضياً">' +
+      '<div class="hvi-lab">اسم القاعة (بيظهر فوق وتحت)</div>' +
+      '<input class="hvi-input" id="hvi-hall" type="text" value="' + hall.name + '">' +
+      '<div class="hvi-lab">اللوكيشن — اكتب المكان بنفسك</div>' +
+      '<input class="hvi-input" id="hvi-loc" type="text" value="' + state.location + '" placeholder="مثال: أبو الشيخ — السويس">' +
       '<div class="hvi-lab">المقاس</div><div class="hvi-chips">' +
       '<button type="button" class="hvi-chip" data-size="post">بوست<small><span dir="ltr">1080 × 1350</span></small></button>' +
       '<button type="button" class="hvi-chip" data-size="story">ستوري<small><span dir="ltr">1080 × 1920</span></small></button>' +
@@ -710,8 +704,16 @@
     function paint() {
       var tEl = overlay.querySelector('#hvi-title');
       var gEl = overlay.querySelector('#hvi-tag');
+      var n1El = overlay.querySelector('#hvi-n1');
+      var n2El = overlay.querySelector('#hvi-n2');
+      var hEl = overlay.querySelector('#hvi-hall');
+      var lEl = overlay.querySelector('#hvi-loc');
       if (tEl) state.title = tEl.value;
       if (gEl) state.tagline = gEl.value;
+      if (n1El) state.n1 = n1El.value;
+      if (n2El) state.n2 = n2El.value;
+      if (hEl) state.hallName = hEl.value;
+      if (lEl) state.location = lEl.value;
       overlay.querySelectorAll('.hvi-opt').forEach(function (b) { b.classList.toggle('is-on', b.dataset.mode === state.mode); });
       overlay.querySelectorAll('.hvi-chip').forEach(function (b) {
         if (b.dataset.size) b.classList.toggle('is-on', b.dataset.size === state.size);
@@ -722,6 +724,7 @@
       var cfg = {
         w: 1080, h: state.size === 'story' ? 1920 : 1350,
         hallId: booking.hallId, mode: state.mode, names: names,
+        n1: norm(state.n1), n2: norm(state.n2), hallName: norm(state.hallName), locationText: norm(state.location),
         dateText: dateTextFor(booking), periodText: periodTextFor(booking), segmentsText: segmentsTextFor(booking),
         theme: state.theme, photoImg: photoImgs[state.theme] || null,
         title: state.title, tagline: state.tagline,
@@ -752,6 +755,10 @@
     function onType() { clearTimeout(deb); deb = setTimeout(paint, 180); }
     if (titleEl) titleEl.addEventListener('input', onType);
     if (tagEl) tagEl.addEventListener('input', onType);
+    ['#hvi-n1', '#hvi-n2', '#hvi-hall', '#hvi-loc'].forEach(function (sel) {
+      var el = overlay.querySelector(sel);
+      if (el) el.addEventListener('input', onType);
+    });
     overlay.querySelectorAll('[data-preset]').forEach(function (b) {
       b.addEventListener('click', function () { if (titleEl) { titleEl.value = b.dataset.preset; paint(); } });
     });
@@ -811,7 +818,7 @@
     function fileName() {
       // أسماء ملفات بحروف إنجليزية: كروم بيحوّل الاسم العربي لـ"download" من غير امتداد
       var d = String(booking.date || '').replace(/-/g, '');
-      var who = state.mode === 'families' ? 'families' : (state.mode === 'couple' ? 'couple' : 'groom');
+      var who = norm(state.n2) ? 'two-names' : 'one-name';
       return 'invite-' + who + '-' + (booking.hallId || 'hall') + (d ? '-' + d : '') + '-' + state.size + '.png';
     }
 
