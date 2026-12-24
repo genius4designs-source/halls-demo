@@ -1442,62 +1442,50 @@ module.exports = QRCode;
     ctx.fillStyle = color; ctx.fillRect(-r / 2, -r / 2, r, r); ctx.restore();
   }
 
-  /* ornament styles: each draws inside a box of height h, centered at (cx, cy) */
+  /* ornament styles - each fits inside a box of width w and height h, centred at (cx, cy) */
   var ORNAMENTS = {
-    lines: function (ctx, cx, cy, w, color) {
-      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1.6;
+    lines: function (ctx, cx, cy, w, color, h) {
+      h = h || 36;
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = Math.max(1.2, h * 0.045);
+      var gap = Math.max(14, h * 0.62);
       ctx.beginPath();
-      ctx.moveTo(cx - w / 2, cy); ctx.lineTo(cx - 18, cy);
-      ctx.moveTo(cx + 18, cy); ctx.lineTo(cx + w / 2, cy);
+      ctx.moveTo(cx - w / 2, cy); ctx.lineTo(cx - gap, cy);
+      ctx.moveTo(cx + gap, cy); ctx.lineTo(cx + w / 2, cy);
       ctx.stroke();
-      diamond(ctx, cx, cy, 9, color);
+      diamond(ctx, cx, cy, Math.min(h * 0.5, 11), color);
       ctx.restore();
     },
-    flourish: function (ctx, cx, cy, w, color) {
-      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
-      var half = w / 2;
+    flourish: function (ctx, cx, cy, w, color, h) {
+      h = h || 36;
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = Math.max(1.2, h * 0.05); ctx.lineCap = 'round';
+      var half = w / 2, amp = h * 0.42;
       [-1, 1].forEach(function (dir) {
         ctx.beginPath();
-        ctx.moveTo(cx + dir * 10, cy);
-        ctx.bezierCurveTo(cx + dir * half * 0.35, cy - 16, cx + dir * half * 0.62, cy + 14, cx + dir * half, cy - 2);
+        ctx.moveTo(cx + dir * (h * 0.24), cy);
+        ctx.bezierCurveTo(cx + dir * half * 0.35, cy - amp, cx + dir * half * 0.62, cy + amp * 0.86, cx + dir * half, cy - amp * 0.12);
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(cx + dir * 22, cy + 1);
-        ctx.bezierCurveTo(cx + dir * half * 0.42, cy + 12, cx + dir * half * 0.66, cy - 10, cx + dir * (half - 12), cy + 4);
+        ctx.moveTo(cx + dir * (h * 0.52), cy + amp * 0.06);
+        ctx.bezierCurveTo(cx + dir * half * 0.42, cy + amp * 0.74, cx + dir * half * 0.66, cy - amp * 0.60, cx + dir * (half - h * 0.30), cy + amp * 0.24);
         ctx.stroke();
       });
-      diamond(ctx, cx, cy, 8, color);
+      diamond(ctx, cx, cy, Math.min(h * 0.28, 9), color);
       ctx.restore();
     },
-    arch: function (ctx, cx, cy, w, color) {
-      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1.7;
-      var r = w * 0.19;
-      ctx.beginPath();
-      ctx.arc(cx, cy + r * 0.35, r, Math.PI, 0);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(cx - r, cy + r * 0.35); ctx.lineTo(cx - r, cy + r * 0.9);
-      ctx.moveTo(cx + r, cy + r * 0.35); ctx.lineTo(cx + r, cy + r * 0.9);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(cx - r * 1.5, cy + r * 0.9); ctx.lineTo(cx + r * 1.5, cy + r * 0.9);
-      ctx.stroke();
-      diamond(ctx, cx, cy - r * 0.35, 7, color);
-      ctx.restore();
-    },
-    star: function (ctx, cx, cy, w, color) {
-      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1.6;
-      var r = w * 0.13;
+    star: function (ctx, cx, cy, w, color, h) {
+      h = h || 36;
+      var r = Math.min(w * 0.095, h * 0.33);
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = Math.max(1.1, h * 0.04);
       for (var pass = 0; pass < 2; pass++) {
         ctx.beginPath();
-        for (var k = 0; k < 4; k++) {
-          var a = (Math.PI / 2) * k + (pass ? Math.PI / 4 : 0);
+        for (var q = 0; q < 4; q++) {
+          var a = (Math.PI / 2) * q + (pass ? Math.PI / 4 : 0);
           var x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-          if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          if (q === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
         ctx.closePath(); ctx.stroke();
       }
-      ctx.beginPath(); ctx.arc(cx, cy, r * 1.75, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, r * 1.38, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
   };
@@ -1629,14 +1617,27 @@ module.exports = QRCode;
     var k = isStory ? 1.12 : 1;
     var o = cfg.opts;
     var themeId = cfg.theme || 'hall';
-    var th = themeFor(themeId, hall);
+    var th = themeFor(themeId === 'own' ? 'photo' : themeId, hall);
     var photo = cfg.photoImg;
     F = (cfg.fontFamily || DEFAULT_F);
 
     ctx.fillStyle = th.ink;
     ctx.fillRect(0, 0, W, H);
 
-    if (photo && (themeId === 'photo' || themeId === 'softphoto' || themeId === 'topphoto')) {
+    var userBg = cfg.bgImg;
+    if (themeId === 'own' && userBg) {
+      var ubS = Math.max(W / userBg.width, H / userBg.height);
+      var ubW = userBg.width * ubS, ubH = userBg.height * ubS;
+      ctx.save();
+      ctx.drawImage(userBg, (W - ubW) / 2, (H - ubH) / 2, ubW, ubH);
+      ctx.restore();
+      var ubG = ctx.createLinearGradient(0, 0, 0, H);
+      ubG.addColorStop(0, 'rgba(8,6,4,.58)');
+      ubG.addColorStop(0.42, 'rgba(8,6,4,.46)');
+      ubG.addColorStop(0.72, 'rgba(8,6,4,.60)');
+      ubG.addColorStop(1, 'rgba(8,6,4,.84)');
+      ctx.fillStyle = ubG; ctx.fillRect(0, 0, W, H);
+    } else if (photo && (themeId === 'photo' || themeId === 'softphoto' || themeId === 'topphoto')) {
       var pw = photo.width, ph = photo.height;
       var isTop = themeId === 'topphoto';
       var scale = Math.max(W / pw, (isTop ? H * 0.46 : H) / ph);
@@ -1685,8 +1686,8 @@ module.exports = QRCode;
       ctx.fillText(cfg.hallName, W / 2, y + 29 * k);
     }});
 
-    if (o.ornament && o.ornament !== 'none') blocks.push({ h: 36 * k, gap: 10 * k, draw: function (y) {
-      ORNAMENTS[o.ornament](ctx, W / 2, y + 18 * k, 300 * k, th.accent);
+    if (o.ornament && o.ornament !== 'none' && ORNAMENTS[o.ornament]) blocks.push({ h: 46 * k, gap: 6 * k, draw: function (y) {
+      ORNAMENTS[o.ornament](ctx, W / 2, y + 23 * k, 280 * k, th.accent, 46 * k);
     }});
 
     if (o.title && cfg.title) {
@@ -1724,7 +1725,7 @@ module.exports = QRCode;
         blocks.push({ h: nsz * 2.4, gap: 10 * k, draw: function (y) {
           ctx.font = '700 ' + nsz + 'px ' + F; ctx.fillStyle = th.text;
           ctx.fillText(l1, W / 2, y + nsz * 0.8);
-          if (o.ornament && o.ornament !== 'none') ORNAMENTS[o.ornament](ctx, W / 2, y + nsz * 1.2, 140 * k, th.accent);
+          if (o.ornament && o.ornament !== 'none' && ORNAMENTS[o.ornament]) ORNAMENTS[o.ornament](ctx, W / 2, y + nsz * 1.2, 150 * k, th.accent, Math.max(16 * k, Math.min(nsz * 0.34, 34 * k)));
           ctx.font = '700 ' + nsz + 'px ' + F; ctx.fillStyle = th.text;
           ctx.fillText(l2, W / 2, y + nsz * 2.15);
         }});
@@ -1774,8 +1775,8 @@ module.exports = QRCode;
       ctx.fillText(cfg.segmentsText, W / 2, y + 23 * k);
     }});
 
-    if (o.ornamentBottom && o.ornament && o.ornament !== 'none') blocks.push({ h: 36 * k, gap: 34 * k, draw: function (y) {
-      ORNAMENTS[o.ornament](ctx, W / 2, y + 18 * k, 220 * k, th.accent);
+    if (o.ornamentBottom && o.ornament && o.ornament !== 'none' && ORNAMENTS[o.ornament]) blocks.push({ h: 42 * k, gap: 22 * k, draw: function (y) {
+      ORNAMENTS[o.ornament](ctx, W / 2, y + 21 * k, 210 * k, th.accent, 42 * k);
     }});
 
     if (o.hallBottom && cfg.hallName) blocks.push({ h: 34 * k, gap: 10 * k, draw: function (y) {
@@ -1819,10 +1820,10 @@ module.exports = QRCode;
     if (cfg.theme === 'topphoto' && photo) startY = Math.max(startY, H * 0.45);
 
     // scrim behind the text for readability over photos
-    if (photo && (cfg.theme === 'photo' || cfg.theme === 'softphoto' || cfg.theme === 'topphoto')) {
+    if ((cfg.theme === 'own' && userBg) || (photo && (cfg.theme === 'photo' || cfg.theme === 'softphoto' || cfg.theme === 'topphoto'))) {
       var sc = ctx.createRadialGradient(W / 2, startY + total / 2, 30, W / 2, startY + total / 2, Math.max(W * 0.62, total * 0.85));
-      sc.addColorStop(0, 'rgba(8,6,4,.62)');
-      sc.addColorStop(0.62, 'rgba(8,6,4,.38)');
+      sc.addColorStop(0, 'rgba(8,6,4,.60)');
+      sc.addColorStop(0.62, 'rgba(8,6,4,.34)');
       sc.addColorStop(1, 'rgba(8,6,4,0)');
       ctx.fillStyle = sc;
       ctx.fillRect(0, 0, W, H);
@@ -1922,7 +1923,9 @@ module.exports = QRCode;
     '.hvi-acts{display:flex;gap:8px;margin-top:12px;}',
     '.hvi-main{flex:1;background:#D4AF37;color:#151004;border:0;border-radius:14px;padding:14px;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;}',
     '.hvi-ghost{flex:1;background:transparent;color:var(--hv-ink);border:1px solid var(--hv-line-2);border-radius:14px;padding:14px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;}',
-    '.hvi-note{font-size:11.5px;color:var(--hv-ink-3);margin-top:8px;line-height:1.7;}'
+    '.hvi-note{font-size:11.5px;color:var(--hv-ink-3);margin-top:8px;line-height:1.7;}',
+    '.hvi-bgwrap{margin-top:8px;}',
+    '.hvi-bgnote{margin:6px 2px 0;font-size:11px;line-height:1.6;color:var(--hv-ink-3);}'
   ].join('\n');
 
   function injectFonts() {
@@ -1986,6 +1989,8 @@ module.exports = QRCode;
       timeText: '',
       logoSrc: null,
       logoImg2: null,
+      bgSrc: null,
+      bgImg: null,
       rsvp: '',
       mapLink: hallInfo.mapLink,
       font: 'plex'
@@ -2007,6 +2012,7 @@ module.exports = QRCode;
       { id: 'photo', label: 'صورة القاعة', hint: 'كاملة ورا التصميم', photo: true },
       { id: 'softphoto', label: 'صورة خفيفة', hint: 'مموّهة كنقشة', photo: true },
       { id: 'topphoto', label: 'صورة من فوق', hint: 'النص فوق بس', photo: true },
+      { id: 'own', label: 'صورة من عندك', hint: 'ارفع صورة والنص يفضل واضح' },
       { id: 'hall', label: 'ألوان القاعة', hint: 'ذهبي أو بنفسجي' },
       { id: 'noir', label: 'أسود هادي', hint: 'محايد وراقي' },
       { id: 'gold', label: 'ذهبي', hint: 'دفء واحتفال' },
@@ -2016,7 +2022,6 @@ module.exports = QRCode;
 
     var orns = [
       { id: 'flourish', label: 'زخرفة ناعمة' },
-      { id: 'arch', label: 'قوس' },
       { id: 'star', label: 'نجمة إسلامية' },
       { id: 'lines', label: 'خط رفيع' },
       { id: 'none', label: 'بدون زخرفة' }
@@ -2085,6 +2090,12 @@ module.exports = QRCode;
       '<div class="hvi-lab">الخلفية — اختار اللي يليق بالمناسبة</div><div class="hvi-chips">' +
       themes.map(function (b) { return '<button type="button" class="hvi-chip" data-theme="' + b.id + '">' + b.label + '<small>' + b.hint + '</small></button>'; }).join('') +
       '</div>' +
+      '<div class="hvi-bgwrap" id="hvi-bgwrap" hidden><div class="hvi-photos"><div class="hvi-slot" style="max-width:170px">' +
+      '<input class="hvi-file" id="hvi-bg-file" type="file" accept="image/*" hidden>' +
+      '<button type="button" class="hvi-add" id="hvi-bg-pick"><b>+</b><small>ارفع صورة الخلفية</small></button>' +
+      '<img class="hvi-thumb" id="hvi-bg-th" alt="" hidden>' +
+      '<button type="button" class="hvi-rm" id="hvi-bg-rm" hidden aria-label="شيل صورة الخلفية">×</button>' +
+      '</div></div><div class="hvi-bgnote">بتحط طبقة غامقة فوق الصورة عشان الكتابة تفضل واضحة على أي صورة.</div></div>' +
       '<div class="hvi-lab">الزخرفة</div><div class="hvi-chips">' +
       orns.map(function (x) { return '<button type="button" class="hvi-chip" data-orn="' + x.id + '">' + x.label + '</button>'; }).join('') +
       '</div>' +
@@ -2170,6 +2181,9 @@ module.exports = QRCode;
         if (b.dataset.hall) b.classList.toggle('is-on', b.dataset.hall === state.hallId);
       });
       overlay.querySelectorAll('.hvi-tog').forEach(function (b) { b.classList.toggle('is-on', !!state.opts[b.dataset.tog]); });
+      var bgWrap = overlay.querySelector('#hvi-bgwrap');
+      if (bgWrap) bgWrap.hidden = state.theme !== 'own';
+      if (!ORNAMENTS[state.ornament]) state.ornament = 'flourish';
       var cfg = {
         w: 1080, h: state.size === 'story' ? 1920 : 1350,
         hallId: state.hallId, mode: state.mode, names: names,
@@ -2180,7 +2194,7 @@ module.exports = QRCode;
         qrText: qrTarget(),
         fontFamily: (FONTS[state.font] || FONTS.plex).css,
         dateText: norm(state.dateText), periodText: periodTextFor(booking), segmentsText: segmentsTextFor(booking),
-        theme: state.theme, photoImg: photoImgs[state.theme] || null,
+        theme: state.theme, photoImg: photoImgs[state.theme] || null, bgImg: state.bgImg,
         title: state.title, tagline: state.tagline,
         portraits: [state.pImg[0], state.pImg[1]].filter(function (x) { return !!x; }),
         logo: state.opts.logo === false ? null : state.logoImg,
@@ -2324,6 +2338,38 @@ module.exports = QRCode;
         state.logoSrc = null;
         if (state.hallId === 'custom') { state.logoImg = null; sync(); paint(); }
         else loadImage(LOGOS[state.hallId] || LOGOS.palace).then(function (im) { state.logoImg = im; sync(); paint(); });
+      });
+      sync();
+    })();
+
+    (function wireBgPhoto() {
+      var f = overlay.querySelector('#hvi-bg-file');
+      var pick = overlay.querySelector('#hvi-bg-pick');
+      var th2 = overlay.querySelector('#hvi-bg-th');
+      var rm = overlay.querySelector('#hvi-bg-rm');
+      if (!f || !pick || !th2 || !rm) return;
+      function sync() {
+        if (state.bgSrc) { th2.src = state.bgSrc; th2.hidden = false; pick.style.display = 'none'; rm.hidden = false; }
+        else { th2.removeAttribute('src'); th2.hidden = true; pick.style.display = ''; rm.hidden = true; }
+      }
+      pick.addEventListener('click', function () { f.click(); });
+      f.addEventListener('change', function () {
+        var file = f.files && f.files[0];
+        if (!file) return;
+        var rd = new FileReader();
+        rd.onload = function () {
+          loadImage(rd.result).then(function (im) {
+            if (!im) { f.value = ''; return; }
+            state.bgSrc = rd.result; state.bgImg = im; state.theme = 'own';
+            sync(); paint(); f.value = '';
+          });
+        };
+        rd.readAsDataURL(file);
+      });
+      rm.addEventListener('click', function () {
+        state.bgSrc = null; state.bgImg = null;
+        if (state.theme === 'own') state.theme = 'hall';
+        sync(); paint();
       });
       sync();
     })();
