@@ -1,6 +1,7 @@
 /* ============================================================
    halls-invite.js — دعوات سوشيال ميديا من جوه شاشة تفاصيل الحجز
-   يعمل أوفلاين بالكامل: كل حاجة في المتصفح (Canvas + Web Share)
+   كل حاجة أوفلاين: Canvas + Web Share. خلفيات من صور القاعة،
+   زخارف فيكتور، وكل عنصر في الدعوة اختياري.
    ============================================================ */
 (function () {
   'use strict';
@@ -10,8 +11,8 @@
   var STORE_KEY = 'halls-demo-store-v2';
 
   var HALLS = {
-    palace: { key: 'palace', name: 'القصر الذهبي', place: 'قاعة القصر الذهبي — أبو الشيخ', accent: '#D4AF37', soft: '#F3D98B', glow: 'rgba(212,175,55,.20)', ink: '#0A0805' },
-    mirage: { key: 'mirage', name: 'الميراج VIP', place: 'قاعة الميراج VIP — أبو الشيخ', accent: '#A98BFF', soft: '#DCCBFF', glow: 'rgba(123,75,214,.24)', ink: '#08060C' }
+    palace: { name: 'القصر الذهبي', accent: '#D4AF37', soft: '#F3D98B', glow: 'rgba(212,175,55,.22)', ink: '#0A0805' },
+    mirage: { name: 'الميراج VIP', accent: '#A98BFF', soft: '#DCCBFF', glow: 'rgba(123,75,214,.26)', ink: '#08060C' }
   };
 
   var AR_DIGITS = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
@@ -19,6 +20,7 @@
   var DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   var PERIOD_AR = { morning: 'صباحاً', noon: 'ظهراً', afternoon: 'عصراً', sunset: 'مغرباً', evening: 'مساءً' };
   var SEG_AR = { cablecar: 'تليفريك', balcony: 'بلكونة', stage: 'مسرح', screen: 'شاشة' };
+  var F = '"Plex Arabic", system-ui, "Noto Sans Arabic", Tahoma, sans-serif';
 
   function ar(n) { return String(n).replace(/[0-9]/g, function (d) { return AR_DIGITS[+d]; }); }
   function norm(s) { return (s || '').replace(/\s+/g, ' ').trim(); }
@@ -28,14 +30,11 @@
     if (p.length !== 3) return null;
     var d = new Date(+p[0], +p[1] - 1, +p[2], 12, 0, 0);
     if (isNaN(d.getTime())) return null;
-    return { d: d, day: DAYS[d.getDay()], date: ar(d.getDate()), month: MONTHS[d.getMonth()], year: ar(d.getFullYear()) };
+    return { day: DAYS[d.getDay()], date: ar(d.getDate()), month: MONTHS[d.getMonth()], year: ar(d.getFullYear()) };
   }
 
   function readStore() {
-    try {
-      var raw = localStorage.getItem(STORE_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch (e) { return null; }
+    try { var raw = localStorage.getItem(STORE_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
   }
 
   function currentBooking() {
@@ -44,8 +43,7 @@
     if (!coupleEl || !head) return null;
     var couple = norm(coupleEl.textContent);
     var hallName = norm((document.querySelector('.halls-hallname') || {}).textContent);
-    var store = readStore();
-    var list = (store && store.bookings) || [];
+    var list = (readStore() && readStore().bookings) || [];
     var found = list.filter(function (b) { return norm(b.couple) === couple; })[0];
     if (!found) {
       var phone = '';
@@ -56,22 +54,30 @@
       }
       if (phone) found = list.filter(function (b) { return norm(b.phone) === phone; })[0];
     }
-    if (!found && list.length && hallName) {
-      var hallKey = /ميراج/.test(hallName) ? 'mirage' : 'palace';
-      var cands = list.filter(function (b) { return b.hallId === hallKey && norm(b.couple) === couple; });
-      found = cands[0];
-    }
     if (found) return found;
-    // fallback: build a minimal booking from what is on screen
     if (!couple) return null;
-    return {
-      couple: couple,
-      hallId: /ميراج/.test(hallName) ? 'mirage' : 'palace',
-      date: null, periods: [], segments: []
-    };
+    return { couple: couple, hallId: /ميراج/.test(hallName) ? 'mirage' : 'palace', date: null, periods: [], segments: [] };
   }
 
-  /* ---------- names ---------- */
+  function hallPhotos() {
+    var out = [];
+    function ok(im) {
+      if (!im.src || out.indexOf(im.src) !== -1) return false;
+      if (im.closest && im.closest('.halls-detail-top, .halls-brand, .halls-mark, .halls-avatar')) return false;
+      var w = im.naturalWidth || 0, h = im.naturalHeight || 0;
+      if (w < 480) return false;
+      if (h && (w / h) < 1.1) return false;   // exclude square/portrait logos
+      return true;
+    }
+    var scoped = document.querySelectorAll('.halls-photostrip img');
+    for (var i = 0; i < scoped.length; i++) if (ok(scoped[i])) out.push(scoped[i].src);
+    if (!out.length) {
+      var all = document.querySelectorAll('img');
+      for (var j = 0; j < all.length; j++) if (ok(all[j])) out.push(all[j].src);
+    }
+    return out.slice(0, 4);
+  }
+
   function splitNames(couple) {
     var parts = norm(couple).split(/\s*&\s*|\s+و\s+/).filter(Boolean);
     var groom = parts[0] || '';
@@ -83,37 +89,16 @@
     return { groom: groom, bride: bride, groomFamily: familyOf(groom), brideFamily: familyOf(bride) };
   }
 
-  /* ---------- canvas drawing ---------- */
-  function fitFont(ctx, text, maxW, size, weight, family) {
+  /* ---------------- drawing helpers ---------------- */
+  function fitFont(ctx, text, maxW, size, weight) {
     var s = size;
     for (var i = 0; i < 40; i++) {
-      ctx.font = weight + ' ' + s + 'px ' + family;
+      ctx.font = weight + ' ' + s + 'px ' + F;
       if (ctx.measureText(text).width <= maxW) break;
       s -= Math.max(2, Math.round(s * 0.04));
-      if (s < 24) break;
+      if (s < 22) break;
     }
     return s;
-  }
-
-  function diamond(ctx, x, y, r, color) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = color;
-    ctx.fillRect(-r / 2, -r / 2, r, r);
-    ctx.restore();
-  }
-
-  function ornament(ctx, x, y, w, color, gap) {
-    ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(x - w / 2, y); ctx.lineTo(x - gap, y);
-    ctx.moveTo(x + gap, y); ctx.lineTo(x + w / 2, y);
-    ctx.stroke();
-    diamond(ctx, x, y, 9, color);
-    ctx.restore();
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -126,188 +111,306 @@
     ctx.closePath();
   }
 
+  function diamond(ctx, x, y, r, color) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = color; ctx.fillRect(-r / 2, -r / 2, r, r); ctx.restore();
+  }
+
+  /* ornament styles: each draws inside a box of height h, centered at (cx, cy) */
+  var ORNAMENTS = {
+    lines: function (ctx, cx, cy, w, color) {
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - w / 2, cy); ctx.lineTo(cx - 18, cy);
+      ctx.moveTo(cx + 18, cy); ctx.lineTo(cx + w / 2, cy);
+      ctx.stroke();
+      diamond(ctx, cx, cy, 9, color);
+      ctx.restore();
+    },
+    flourish: function (ctx, cx, cy, w, color) {
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+      var half = w / 2;
+      [-1, 1].forEach(function (dir) {
+        ctx.beginPath();
+        ctx.moveTo(cx + dir * 10, cy);
+        ctx.bezierCurveTo(cx + dir * half * 0.35, cy - 16, cx + dir * half * 0.62, cy + 14, cx + dir * half, cy - 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx + dir * 22, cy + 1);
+        ctx.bezierCurveTo(cx + dir * half * 0.42, cy + 12, cx + dir * half * 0.66, cy - 10, cx + dir * (half - 12), cy + 4);
+        ctx.stroke();
+      });
+      diamond(ctx, cx, cy, 8, color);
+      ctx.restore();
+    },
+    arch: function (ctx, cx, cy, w, color) {
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1.7;
+      var r = w * 0.19;
+      ctx.beginPath();
+      ctx.arc(cx, cy + r * 0.35, r, Math.PI, 0);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - r, cy + r * 0.35); ctx.lineTo(cx - r, cy + r * 0.9);
+      ctx.moveTo(cx + r, cy + r * 0.35); ctx.lineTo(cx + r, cy + r * 0.9);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - r * 1.5, cy + r * 0.9); ctx.lineTo(cx + r * 1.5, cy + r * 0.9);
+      ctx.stroke();
+      diamond(ctx, cx, cy - r * 0.35, 7, color);
+      ctx.restore();
+    },
+    star: function (ctx, cx, cy, w, color) {
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 1.6;
+      var r = w * 0.13;
+      for (var pass = 0; pass < 2; pass++) {
+        ctx.beginPath();
+        for (var k = 0; k < 4; k++) {
+          var a = (Math.PI / 2) * k + (pass ? Math.PI / 4 : 0);
+          var x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+          if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath(); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(cx, cy, r * 1.75, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  };
+
+  /* ---------------- invitation renderer ---------------- */
   function drawInvite(canvas, cfg) {
     var W = cfg.w, H = cfg.h;
     canvas.width = W; canvas.height = H;
     var ctx = canvas.getContext('2d');
     var hall = HALLS[cfg.hallId] || HALLS.palace;
-    var F = '"Plex Arabic", system-ui, "Noto Sans Arabic", Tahoma, sans-serif';
     var isStory = H > 1500;
-    var k = isStory ? 1.1 : 1;
+    var k = isStory ? 1.12 : 1;
+    var o = cfg.opts;
 
-    // background
     ctx.fillStyle = hall.ink;
     ctx.fillRect(0, 0, W, H);
 
-    // glow
-    var g = ctx.createRadialGradient(W / 2, H * 0.16, 20, W / 2, H * 0.16, H * 0.62);
-    g.addColorStop(0, hall.glow);
-    g.addColorStop(0.55, 'rgba(0,0,0,0)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    // ---- background ----
+    var photo = cfg.photoImg;
+    if (photo && cfg.bg !== 'plain') {
+      var pw = photo.width, ph = photo.height;
+      var scale = Math.max(W / pw, H / ph);
+      if (cfg.bg === 'top') scale = Math.max(W / pw, (H * 0.46) / ph);
+      var dw = pw * scale, dh = ph * scale;
+      var dx = (W - dw) / 2;
+      var dy = cfg.bg === 'top' ? 0 : (H - dh) / 2;
+      ctx.save();
+      if (cfg.bg === 'soft') ctx.filter = 'blur(7px) saturate(1.05)';
+      ctx.drawImage(photo, dx, dy, dw, dh);
+      ctx.restore();
 
-    // subtle vignette
-    var v = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.78);
-    v.addColorStop(0, 'rgba(0,0,0,0)');
-    v.addColorStop(1, 'rgba(0,0,0,.55)');
-    ctx.fillStyle = v;
-    ctx.fillRect(0, 0, W, H);
+      var grad;
+      if (cfg.bg === 'top') {
+        grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, 'rgba(10,8,5,.45)');
+        grad.addColorStop(0.30, 'rgba(10,8,5,.60)');
+        grad.addColorStop(0.52, 'rgba(10,8,5,.94)');
+        grad.addColorStop(1, hall.ink);
+      } else if (cfg.bg === 'soft') {
+        grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, 'rgba(10,8,5,.80)');
+        grad.addColorStop(0.5, 'rgba(10,8,5,.86)');
+        grad.addColorStop(1, 'rgba(10,8,5,.92)');
+      } else {
+        grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, 'rgba(10,8,5,.72)');
+        grad.addColorStop(0.42, 'rgba(10,8,5,.62)');
+        grad.addColorStop(0.72, 'rgba(10,8,5,.80)');
+        grad.addColorStop(1, 'rgba(10,8,5,.94)');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      var g0 = ctx.createRadialGradient(W / 2, H * 0.18, 20, W / 2, H * 0.18, H * 0.62);
+      g0.addColorStop(0, hall.glow); g0.addColorStop(0.6, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g0; ctx.fillRect(0, 0, W, H);
+    }
 
-    // frames
-    ctx.strokeStyle = 'rgba(255,255,255,.10)';
-    ctx.lineWidth = 1.4;
-    roundRect(ctx, 44, 44, W - 88, H - 88, 26); ctx.stroke();
-    ctx.strokeStyle = hall.accent;
-    ctx.globalAlpha = 0.55;
-    ctx.lineWidth = 1.6;
-    roundRect(ctx, 62, 62, W - 124, H - 124, 20); ctx.stroke();
-    ctx.globalAlpha = 1;
+    // vignette
+    var v = ctx.createRadialGradient(W / 2, H / 2, H * 0.22, W / 2, H / 2, H * 0.8);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)');
+    ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 
-    // corner diamonds
-    var inset = 62;
-    [[inset, inset], [W - inset, inset], [inset, H - inset], [W - inset, H - inset]].forEach(function (p) {
-      diamond(ctx, p[0], p[1], 11, hall.accent);
+    // ---- block layout (optional elements, auto spacing) ----
+    var blocks = [];
+    var names = cfg.names;
+
+    if (o.hallTop) blocks.push({ h: 36 * k, gap: 4 * k, draw: function (y) {
+      ctx.fillStyle = hall.soft; ctx.font = '700 ' + Math.round(30 * k) + 'px ' + F;
+      ctx.fillText(hall.name, W / 2, y + 29 * k);
+    }});
+
+    if (o.ornament && o.ornament !== 'none') blocks.push({ h: 36 * k, gap: 10 * k, draw: function (y) {
+      ORNAMENTS[o.ornament](ctx, W / 2, y + 18 * k, 300 * k, hall.accent);
+    }});
+
+    if (o.title && cfg.title) {
+      var ts = fitFont(ctx, cfg.title, W - 220, 46 * k, '700');
+      blocks.push({ h: ts * 1.25, gap: 18 * k, draw: function (y) {
+        ctx.fillStyle = hall.soft; ctx.font = '700 ' + ts + 'px ' + F;
+        ctx.fillText(cfg.title, W / 2, y + ts * 0.95);
+      }});
+    }
+
+    if (o.names) {
+      if (cfg.mode === 'couple') {
+        var sz = Math.min(
+          fitFont(ctx, names.groom, W - 200, 100 * k, '700'),
+          fitFont(ctx, names.bride, W - 200, 100 * k, '700')
+        );
+        blocks.push({ h: sz * 2.4, gap: 10 * k, draw: function (y) {
+          ctx.font = '700 ' + sz + 'px ' + F; ctx.fillStyle = '#F8F4EB';
+          ctx.fillText(names.groom, W / 2, y + sz * 0.8);
+          if (o.ornament && o.ornament !== 'none') ORNAMENTS[o.ornament](ctx, W / 2, y + sz * 1.2, 140 * k, hall.accent);
+          ctx.font = '700 ' + sz + 'px ' + F; ctx.fillStyle = '#F8F4EB';
+          ctx.fillText(names.bride, W / 2, y + sz * 2.15);
+        }});
+      } else if (cfg.mode === 'families') {
+        var f1 = 'عائلة ' + (names.groomFamily || '');
+        var f2 = names.brideFamily ? 'وعائلة ' + names.brideFamily : '';
+        var fsz = Math.min(
+          fitFont(ctx, f1, W - 200, 90 * k, '700'),
+          f2 ? fitFont(ctx, f2, W - 200, 90 * k, '700') : 90 * k
+        );
+        blocks.push({ h: f2 ? fsz * 2.25 : fsz * 1.1, gap: 10 * k, draw: function (y) {
+          ctx.font = '700 ' + fsz + 'px ' + F; ctx.fillStyle = '#F8F4EB';
+          ctx.fillText(f1, W / 2, y + fsz * 0.85);
+          if (f2) ctx.fillText(f2, W / 2, y + fsz * 0.85 + fsz * 1.3);
+        }});
+      } else {
+        var os = fitFont(ctx, names.groom, W - 200, 104 * k, '700');
+        blocks.push({ h: os * 1.1, gap: 10 * k, draw: function (y) {
+          ctx.font = '700 ' + os + 'px ' + F; ctx.fillStyle = '#F8F4EB';
+          ctx.fillText(names.groom, W / 2, y + os * 0.85);
+        }});
+      }
+    }
+
+    if (o.tagline && cfg.tagline) {
+      var tgs = fitFont(ctx, cfg.tagline, W - 200, 28 * k, '400');
+      blocks.push({ h: tgs * 1.3, gap: 16 * k, draw: function (y) {
+        ctx.fillStyle = 'rgba(245,241,232,.74)'; ctx.font = '400 ' + tgs + 'px ' + F;
+        ctx.fillText(cfg.tagline, W / 2, y + tgs);
+      }});
+    }
+
+    if (o.date && cfg.dateText) blocks.push({ h: 56 * k, gap: 30 * k, draw: function (y) {
+      ctx.fillStyle = hall.soft; ctx.font = '600 ' + Math.round(44 * k) + 'px ' + F;
+      ctx.fillText(cfg.dateText, W / 2, y + 42 * k);
+    }});
+
+    if (o.period && cfg.periodText) blocks.push({ h: 34 * k, gap: 8 * k, draw: function (y) {
+      ctx.fillStyle = 'rgba(245,241,232,.62)'; ctx.font = '400 ' + Math.round(27 * k) + 'px ' + F;
+      ctx.fillText(cfg.periodText, W / 2, y + 25 * k);
+    }});
+
+    if (o.segments && cfg.segmentsText) blocks.push({ h: 32 * k, gap: 6 * k, draw: function (y) {
+      ctx.fillStyle = 'rgba(245,241,232,.48)'; ctx.font = '400 ' + Math.round(23 * k) + 'px ' + F;
+      ctx.fillText(cfg.segmentsText, W / 2, y + 23 * k);
+    }});
+
+    if (o.ornamentBottom && o.ornament && o.ornament !== 'none') blocks.push({ h: 36 * k, gap: 34 * k, draw: function (y) {
+      ORNAMENTS[o.ornament](ctx, W / 2, y + 18 * k, 220 * k, hall.accent);
+    }});
+
+    if (o.hallBottom) blocks.push({ h: 34 * k, gap: 10 * k, draw: function (y) {
+      ctx.fillStyle = '#F8F4EB'; ctx.font = '700 ' + Math.round(30 * k) + 'px ' + F;
+      ctx.fillText(hall.name, W / 2, y + 27 * k);
+    }});
+
+    if (o.location) blocks.push({ h: 32 * k, gap: 6 * k, draw: function (y) {
+      ctx.fillStyle = 'rgba(245,241,232,.58)'; ctx.font = '400 ' + Math.round(24 * k) + 'px ' + F;
+      ctx.fillText('أبو الشيخ — السويس', W / 2, y + 24 * k);
+    }});
+
+
+    var total = 0;
+    for (var i0 = 0; i0 < blocks.length; i0++) total += blocks[i0].h + (i0 ? blocks[i0].gap : 0);
+    var startY = Math.max(90, (H - total) / 2);
+    if (cfg.bg === 'top' && photo) startY = Math.max(startY, H * 0.45);
+
+    // scrim behind the text for readability over photos
+    if (photo && cfg.bg !== 'plain') {
+      var sc = ctx.createRadialGradient(W / 2, startY + total / 2, 30, W / 2, startY + total / 2, Math.max(W * 0.62, total * 0.85));
+      sc.addColorStop(0, 'rgba(8,6,4,.62)');
+      sc.addColorStop(0.62, 'rgba(8,6,4,.38)');
+      sc.addColorStop(1, 'rgba(8,6,4,0)');
+      ctx.fillStyle = sc;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // frame
+    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1.4;
+    roundRect(ctx, 40, 40, W - 80, H - 80, 24); ctx.stroke();
+    ctx.save(); ctx.globalAlpha = .62; ctx.strokeStyle = hall.accent; ctx.lineWidth = 1.6;
+    roundRect(ctx, 58, 58, W - 116, H - 116, 18); ctx.stroke(); ctx.restore();
+    var inset = 58;
+    [[inset, inset], [W - inset, inset], [inset, H - inset], [W - inset, H - inset]].forEach(function (pt) {
+      diamond(ctx, pt[0], pt[1], 10, hall.accent);
     });
 
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
     ctx.direction = 'rtl';
 
-    // hall name (top)
-    var hallY = H * 0.145;
-    ctx.fillStyle = hall.soft;
-    ctx.font = '700 ' + Math.round(30 * k) + 'px ' + F;
-    ctx.fillText(hall.name, W / 2, hallY);
 
-    // divider under hall name
-    ornament(ctx, W / 2, hallY + 34 * k, 300 * k, hall.accent, 26 * k);
+    ctx.textAlign = 'center';
+    ctx.direction = 'rtl';
 
-    // eyebrow
-    ctx.fillStyle = 'rgba(245,241,232,.62)';
-    ctx.font = '600 ' + Math.round(24 * k) + 'px ' + F;
-    ctx.fillText('دعوة زفاف', W / 2, H * 0.235);
-
-    // ---- names block (hero) ----
-    var maxW = W - 220;
-    var centerY = H * (isStory ? 0.44 : 0.40);
-    var afterY = H * 0.60;
-    if (cfg.mode === 'couple') {
-      var n1 = cfg.groom, n2 = cfg.bride;
-      var s1 = fitFont(ctx, n1, maxW, 100 * k, '700', F);
-      var s2 = fitFont(ctx, n2, maxW, 100 * k, '700', F);
-      var sz = Math.min(s1, s2);
-      var half = sz * 1.0;
-      ctx.font = '700 ' + sz + 'px ' + F;
-      ctx.fillStyle = '#F7F3EA';
-      ctx.fillText(n1, W / 2, centerY - half);
-      ornament(ctx, W / 2, centerY, 150 * k, hall.accent, 16 * k);
-      ctx.font = '700 ' + sz + 'px ' + F;
-      ctx.fillStyle = '#F7F3EA';
-      ctx.fillText(n2, W / 2, centerY + half);
-      var tagY = centerY + half + sz * 0.95;
-      ctx.fillStyle = 'rgba(245,241,232,.72)';
-      ctx.font = '400 ' + Math.round(28 * k) + 'px ' + F;
-      ctx.fillText('يتشرفون بدعوتكم لحضور حفل زفافهم', W / 2, tagY);
-      afterY = tagY;
-    } else if (cfg.mode === 'families') {
-      var f1 = 'عائلة ' + (cfg.groomFamily || '');
-      var f2 = cfg.brideFamily ? 'وعائلة ' + cfg.brideFamily : '';
-      var fs = fitFont(ctx, f1, maxW, 90 * k, '700', F);
-      var fs2 = f2 ? fitFont(ctx, f2, maxW, 90 * k, '700', F) : fs;
-      var fsz = Math.min(fs, fs2);
-      var fhalf = f2 ? fsz * 0.95 : 0;
-      ctx.fillStyle = '#F7F3EA';
-      ctx.font = '700 ' + fsz + 'px ' + F;
-      if (f2) {
-        ctx.fillText(f1, W / 2, centerY - fhalf);
-        ctx.fillText(f2, W / 2, centerY + fhalf);
-      } else {
-        ctx.fillText(f1, W / 2, centerY + fsz * 0.3);
-      }
-      var tagY2 = (f2 ? centerY + fhalf : centerY + fsz * 0.3) + fsz * 0.92;
-      ctx.fillStyle = 'rgba(245,241,232,.72)';
-      ctx.font = '400 ' + Math.round(28 * k) + 'px ' + F;
-      ctx.fillText('يتشرفون بدعوتكم لحضور حفل زفاف أبنائهم', W / 2, tagY2);
-      afterY = tagY2;
-    } else {
-      var only = cfg.groom;
-      var os = fitFont(ctx, only, maxW, 104 * k, '700', F);
-      ctx.fillStyle = '#F7F3EA';
-      ctx.font = '700 ' + os + 'px ' + F;
-      ctx.fillText(only, W / 2, centerY + os * 0.3);
-      var tagY3 = centerY + os * 0.3 + os * 0.92;
-      ctx.fillStyle = 'rgba(245,241,232,.72)';
-      ctx.font = '400 ' + Math.round(28 * k) + 'px ' + F;
-      ctx.fillText('يتشرف بدعوتكم لحضور حفل زفافه', W / 2, tagY3);
-      afterY = tagY3;
+    var y = startY;
+    for (var b = 0; b < blocks.length; b++) {
+      if (b) y += blocks[b].gap;
+      blocks[b].draw(y);
+      y += blocks[b].h;
     }
-
-    // date
-    if (cfg.dateText) {
-      ctx.fillStyle = hall.soft;
-      ctx.font = '600 ' + Math.round(44 * k) + 'px ' + F;
-      var dateY = Math.max(afterY + 106 * k, H * (isStory ? 0.645 : 0));
-      ctx.fillText(cfg.dateText, W / 2, dateY);
-    }
-    if (cfg.periodText) {
-      ctx.fillStyle = 'rgba(245,241,232,.62)';
-      ctx.font = '400 ' + Math.round(27 * k) + 'px ' + F;
-      ctx.fillText(cfg.periodText, W / 2, Math.max(afterY + 106 * k, H * (isStory ? 0.645 : 0)) + 50 * k);
-    }
-
-    if (cfg.segmentsText) {
-      ctx.fillStyle = 'rgba(245,241,232,.45)';
-      ctx.font = '400 ' + Math.round(23 * k) + 'px ' + F;
-      ctx.fillText(cfg.segmentsText, W / 2, Math.max(afterY + 106 * k, H * (isStory ? 0.645 : 0)) + 92 * k);
-    }
-
-    // bottom
-    ornament(ctx, W / 2, H * (isStory ? 0.86 : 0.80), 220 * k, hall.accent, 22 * k);
-    ctx.fillStyle = '#F7F3EA';
-    ctx.font = '700 ' + Math.round(30 * k) + 'px ' + F;
-    ctx.fillText(hall.name, W / 2, H * (isStory ? 0.905 : 0.845));
-    ctx.fillStyle = 'rgba(245,241,232,.55)';
-    ctx.font = '400 ' + Math.round(24 * k) + 'px ' + F;
-    ctx.fillText('أبو الشيخ — السويس', W / 2, H * (isStory ? 0.905 : 0.845) + 44 * k);
-
     return canvas;
   }
 
-  /* ---------- UI ---------- */
+  /* ---------------- UI ---------------- */
   var CSS = [
-    '.hvi-btn{width:100%;}',
-    '.hvi-overlay{position:fixed;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(6px);z-index:99999;display:flex;align-items:flex-end;justify-content:center;}',
-    '.hvi-sheet{width:100%;max-width:520px;max-height:94vh;overflow:auto;background:#111014;border:1px solid rgba(212,175,55,.35);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));color:#F5F1E8;font-family:"Plex Arabic",system-ui,sans-serif;direction:rtl;}',
+    '.hvi-overlay{position:fixed;inset:0;background:rgba(0,0,0,.74);backdrop-filter:blur(6px);z-index:99999;display:flex;align-items:flex-end;justify-content:center;}',
+    '.hvi-sheet{width:100%;max-width:540px;max-height:94vh;overflow:auto;background:#111014;border:1px solid rgba(212,175,55,.35);border-radius:22px 22px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom));color:#F5F1E8;font-family:"Plex Arabic",system-ui,sans-serif;direction:rtl;}',
     '.hvi-sheet *{box-sizing:border-box;}',
-    '.hvi-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}',
-    '.hvi-title{font-size:19px;font-weight:700;}',
+    '.hvi-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}',
+    '.hvi-title{font-size:18px;font-weight:700;}',
     '.hvi-x{background:none;border:0;color:#B9B2A6;font-size:26px;line-height:1;padding:4px 8px;cursor:pointer;}',
-    '.hvi-lab{font-size:13px;color:#A79F92;margin:14px 2px 8px;font-weight:600;}',
-    '.hvi-opt{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:right;background:#191820;border:1px solid #2A2833;border-radius:14px;padding:12px 14px;margin-bottom:8px;color:#F5F1E8;font-family:inherit;font-size:15px;cursor:pointer;}',
+    '.hvi-lab{font-size:12.5px;color:#A79F92;margin:12px 2px 6px;font-weight:600;}',
+    '.hvi-opt{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:right;background:#191820;border:1px solid #2A2833;border-radius:14px;padding:11px 13px;margin-bottom:7px;color:#F5F1E8;font-family:inherit;font-size:14.5px;cursor:pointer;}',
     '.hvi-opt.is-on{border-color:#D4AF37;background:#221E14;box-shadow:0 0 0 1px rgba(212,175,55,.35) inset;}',
     '.hvi-opt:disabled{opacity:.45;cursor:not-allowed;}',
-    '.hvi-opt .hvi-dot{width:18px;height:18px;border-radius:50%;border:2px solid #4A4655;flex:none;margin-top:3px;}',
+    '.hvi-opt .hvi-dot{width:17px;height:17px;border-radius:50%;border:2px solid #4A4655;flex:none;margin-top:3px;}',
     '.hvi-opt.is-on .hvi-dot{border-color:#D4AF37;background:#D4AF37;}',
-    '.hvi-opt b{display:block;font-weight:700;font-size:15px;}',
-    '.hvi-opt span{display:block;font-size:12.5px;color:#A79F92;margin-top:3px;}',
-    '.hvi-sizes{display:flex;gap:8px;}',
-    '.hvi-size{flex:1;background:#191820;border:1px solid #2A2833;border-radius:14px;padding:12px 8px;color:#F5F1E8;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;}',
-    '.hvi-size.is-on{border-color:#D4AF37;background:#221E14;}',
-    '.hvi-size small{display:block;font-weight:400;color:#A79F92;font-size:11px;margin-top:3px;}',
-    '.hvi-prev{margin-top:16px;border-radius:16px;overflow:hidden;border:1px solid #2A2833;background:#000;}',
+    '.hvi-opt b{display:block;font-weight:700;font-size:14.5px;}',
+    '.hvi-opt span{display:block;font-size:12px;color:#A79F92;margin-top:2px;}',
+    '.hvi-input{width:100%;background:#191820;border:1px solid #2A2833;border-radius:12px;padding:12px 14px;color:#F5F1E8;font-family:inherit;font-size:15px;outline:none;}',
+    '.hvi-input:focus{border-color:#D4AF37;}',
+    '.hvi-presets{margin-top:7px;}',
+    '.hvi-presets .hvi-chip{min-width:auto;flex:1 1 auto;font-size:12px;padding:8px 10px;}',
+    '.hvi-chips{display:flex;gap:7px;flex-wrap:wrap;}',
+    '.hvi-chip{flex:1 1 auto;min-width:calc(50% - 4px);background:#191820;border:1px solid #2A2833;border-radius:12px;padding:10px 8px;color:#F5F1E8;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;text-align:center;}',
+    '.hvi-chip.is-on{border-color:#D4AF37;background:#221E14;}',
+    '.hvi-chip small{display:block;font-weight:400;color:#8E877B;font-size:10.5px;margin-top:2px;}',
+    '.hvi-togs{display:flex;gap:7px;flex-wrap:wrap;}',
+    '.hvi-tog{flex:1 1 auto;min-width:calc(50% - 4px);display:flex;align-items:center;gap:8px;background:#191820;border:1px solid #2A2833;border-radius:12px;padding:10px 11px;color:#F5F1E8;font-family:inherit;font-size:13px;cursor:pointer;text-align:right;}',
+    '.hvi-tog.is-on{border-color:#D4AF37;background:#221E14;}',
+    '.hvi-tog .hvi-box{width:17px;height:17px;border-radius:5px;border:2px solid #4A4655;flex:none;position:relative;}',
+    '.hvi-tog.is-on .hvi-box{border-color:#D4AF37;background:#D4AF37;}',
+    '.hvi-tog.is-on .hvi-box:after{content:"";position:absolute;left:4px;top:1px;width:5px;height:9px;border:2px solid #151004;border-top:0;border-right:0;transform:rotate(-45deg);}',
+    '.hvi-prev{margin-top:14px;border-radius:16px;overflow:hidden;border:1px solid #2A2833;background:#000;}',
     '.hvi-prev canvas{display:block;width:100%;height:auto;}',
-    '.hvi-acts{display:flex;gap:8px;margin-top:14px;}',
+    '.hvi-acts{display:flex;gap:8px;margin-top:12px;}',
     '.hvi-main{flex:1;background:#D4AF37;color:#151004;border:0;border-radius:14px;padding:14px;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;}',
     '.hvi-ghost{flex:1;background:transparent;color:#F5F1E8;border:1px solid #3A3744;border-radius:14px;padding:14px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;}',
-    '.hvi-note{font-size:12px;color:#8E877B;margin-top:10px;line-height:1.7;}'
+    '.hvi-note{font-size:11.5px;color:#8E877B;margin-top:8px;line-height:1.7;}'
   ].join('\n');
 
   function injectCSS() {
     if (document.getElementById('hvi-css')) return;
     var st = document.createElement('style');
-    st.id = 'hvi-css';
-    st.textContent = CSS;
+    st.id = 'hvi-css'; st.textContent = CSS;
     document.head.appendChild(st);
   }
 
@@ -316,22 +419,39 @@
     if (!pd) return '';
     return pd.day + ' ' + pd.date + ' ' + pd.month + ' ' + pd.year;
   }
-
+  function periodTextFor(b) {
+    var ps = (b.periods || []).map(function (p) { return PERIOD_AR[p] || p; });
+    return ps.length ? ('الفترة: ' + ps.join(' — ')) : '';
+  }
   function segmentsTextFor(b) {
     var ss = (b.segments || []).map(function (s) { return SEG_AR[s] || ''; }).filter(Boolean);
     return ss.length ? ('الفقرات: ' + ss.join(' · ')) : '';
   }
 
-  function periodTextFor(b) {
-    var ps = (b.periods || []).map(function (p) { return PERIOD_AR[p] || p; });
-    if (!ps.length) return '';
-    return 'الفترة: ' + ps.join(' — ');
+  function loadImage(src) {
+    return new Promise(function (res) {
+      if (!src) return res(null);
+      var im = new Image();
+      im.onload = function () { res(im); };
+      im.onerror = function () { res(null); };
+      im.src = src;
+    });
   }
 
   function openModal(booking) {
     var names = splitNames(booking.couple);
     var hall = HALLS[booking.hallId] || HALLS.palace;
-    var state = { mode: names.bride ? 'couple' : 'groom', size: 'post' };
+    var photos = hallPhotos();
+    var state = {
+      mode: names.bride ? 'couple' : 'groom',
+      title: 'دعوة زفاف',
+      tagline: 'يتشرفون بدعوتكم لحضور حفل زفافهم',
+      size: 'post',
+      bg: photos.length ? 'photo' : 'plain',
+      ornament: 'flourish',
+      opts: { names: true, tagline: true, date: true, period: true, segments: true, hallTop: true, hallBottom: false, location: true, ornament: true, ornamentBottom: false, title: true }
+    };
+    var photoImgs = {};
 
     var overlay = document.createElement('div');
     overlay.className = 'hvi-overlay';
@@ -340,74 +460,139 @@
     var modes = [
       { id: 'groom', label: 'اسم العريس لوحده', hint: names.groom, on: !!names.groom },
       { id: 'couple', label: 'العريس والعروسة', hint: names.bride ? (names.groom + ' & ' + names.bride) : 'مش مسجل', on: !!names.bride },
-      { id: 'families', label: 'اسم العيلتين بس', hint: names.brideFamily ? ('عائلة ' + names.groomFamily + ' وعائلة ' + names.brideFamily) : ('عائلة ' + names.groomFamily + ' (اسم العروسة مش مسجل)'), on: !!names.groomFamily }
+      { id: 'families', label: 'اسم العيلتين بس', hint: names.brideFamily ? ('عائلة ' + names.groomFamily + ' وعائلة ' + names.brideFamily) : ('عائلة ' + names.groomFamily), on: !!names.groomFamily }
     ];
+
+    var bgs = [
+      { id: 'photo', label: 'صورة القاعة', hint: 'كاملة ورا التصميم' },
+      { id: 'soft', label: 'صورة خفيفة', hint: 'مموّهة كنقشة' },
+      { id: 'top', label: 'صورة من فوق', hint: 'نص العلوي بس' },
+      { id: 'plain', label: 'بدون صورة', hint: 'خلفية سادة' }
+    ].filter(function (b) { return photos.length || b.id === 'plain'; });
+
+    var orns = [
+      { id: 'flourish', label: 'زخرفة ناعمة' },
+      { id: 'arch', label: 'قوس' },
+      { id: 'star', label: 'نجمة إسلامية' },
+      { id: 'lines', label: 'خط رفيع' },
+      { id: 'none', label: 'بدون زخرفة' }
+    ];
+
+    var togs = [
+      { id: 'names', label: 'الأسماء' },
+      { id: 'tagline', label: 'سطر الدعوة' },
+      { id: 'date', label: 'التاريخ' },
+      { id: 'period', label: 'الفترة' },
+      { id: 'segments', label: 'الفقرات' },
+      { id: 'hallTop', label: 'اسم القاعة فوق' },
+      { id: 'hallBottom', label: 'اسم القاعة تحت' },
+      { id: 'location', label: 'اللوكيشن' },
+      { id: 'title', label: 'عنوان الدعوة' }
+    ].filter(function (t) {
+      if (t.id === 'period') return !!periodTextFor(booking);
+      if (t.id === 'segments') return !!segmentsTextFor(booking);
+      return true;
+    });
 
     overlay.innerHTML =
       '<div class="hvi-sheet" role="dialog" aria-modal="true" aria-label="اعمل دعوة">' +
       '<div class="hvi-head"><div class="hvi-title">اعمل دعوة — ' + hall.name + '</div><button type="button" class="hvi-x" aria-label="إغلاق">×</button></div>' +
-      '<div class="hvi-lab">الاسم اللي يظهر في الدعوة</div>' +
+      '<div class="hvi-lab">عنوان الدعوة — اكتب اللي تحبه</div>' +
+      '<input class="hvi-input" id="hvi-title" type="text" value="دعوة زفاف" placeholder="دعوة زفاف / يوم اليتيم / مؤتمر ...">' +
+      '<div class="hvi-chips hvi-presets">' +
+      ['دعوة زفاف', 'حفل زفاف', 'يوم اليتيم', 'مؤتمر', 'حفل عشاء'].map(function (t) { return '<button type="button" class="hvi-chip" data-preset="' + t + '">' + t + '</button>'; }).join('') +
+      '</div>' +
+      '<div class="hvi-lab">الاسم / الجهة اللي تظهر</div>' +
       modes.map(function (m) {
         return '<button type="button" class="hvi-opt" data-mode="' + m.id + '"' + (m.on ? '' : ' disabled') + '>' +
           '<span class="hvi-dot"></span><span><b>' + m.label + '</b><span>' + m.hint + '</span></span></button>';
       }).join('') +
-      '<div class="hvi-lab">المقاس</div>' +
-      '<div class="hvi-sizes">' +
-      '<button type="button" class="hvi-size" data-size="post">بوست<small><span dir="ltr">1080 × 1350</span></small></button>' +
-      '<button type="button" class="hvi-size" data-size="story">ستوري<small><span dir="ltr">1080 × 1920</span></small></button>' +
+      '<div class="hvi-lab">سطر الدعوة — تعدله أو تشيله</div>' +
+      '<input class="hvi-input" id="hvi-tag" type="text" value="' + state.tagline + '" placeholder="سطر تحت الأسماء">' +
+      '<div class="hvi-lab">المقاس</div><div class="hvi-chips">' +
+      '<button type="button" class="hvi-chip" data-size="post">بوست<small><span dir="ltr">1080 × 1350</span></small></button>' +
+      '<button type="button" class="hvi-chip" data-size="story">ستوري<small><span dir="ltr">1080 × 1920</span></small></button>' +
+      '</div>' +
+      '<div class="hvi-lab">الخلفية</div><div class="hvi-chips">' +
+      bgs.map(function (b) { return '<button type="button" class="hvi-chip" data-bg="' + b.id + '">' + b.label + '<small>' + b.hint + '</small></button>'; }).join('') +
+      '</div>' +
+      '<div class="hvi-lab">الزخرفة</div><div class="hvi-chips">' +
+      orns.map(function (x) { return '<button type="button" class="hvi-chip" data-orn="' + x.id + '">' + x.label + '</button>'; }).join('') +
+      '</div>' +
+      '<div class="hvi-lab">عناصر تظهر في الدعوة — شيل أي حاجة والمسافات هتتظبط لوحدها</div><div class="hvi-togs">' +
+      togs.map(function (t) { return '<button type="button" class="hvi-tog" data-tog="' + t.id + '"><span class="hvi-box"></span><span>' + t.label + '</span></button>'; }).join('') +
       '</div>' +
       '<div class="hvi-prev"><canvas id="hvi-canvas"></canvas></div>' +
-      '<div class="hvi-acts">' +
-      '<button type="button" class="hvi-main" id="hvi-dl">تحميل الصورة</button>' +
-      '<button type="button" class="hvi-ghost" id="hvi-share">مشاركة</button>' +
-      '</div>' +
-      '<div class="hvi-note">الصورة بتتولد على الجهاز نفسه — مفيش نت مطلوب. للمقاس الستوري استخدمه في واتساب/انستجرام، والبوست ينفع فيسبوك.</div>' +
+      '<div class="hvi-acts"><button type="button" class="hvi-main" id="hvi-dl">تحميل الصورة</button>' +
+      '<button type="button" class="hvi-ghost" id="hvi-share">مشاركة</button></div>' +
+      '<div class="hvi-note">' + (photos.length ? 'الخلفية من صور القاعة اللي في النظام.' : 'مفيش صور محفوظة للقاعة دي — الخلفية سادة.') + ' الصورة بتتولد على الجهاز، مفيش نت مطلوب.</div>' +
       '</div>';
 
     document.body.appendChild(overlay);
     injectCSS();
 
     var canvas = overlay.querySelector('#hvi-canvas');
-    var dl = overlay.querySelector('#hvi-dl');
-    var sh = overlay.querySelector('#hvi-share');
 
-    function render() {
+    function paint() {
+      var tEl = overlay.querySelector('#hvi-title');
+      var gEl = overlay.querySelector('#hvi-tag');
+      if (tEl) state.title = tEl.value;
+      if (gEl) state.tagline = gEl.value;
+      overlay.querySelectorAll('.hvi-opt').forEach(function (b) { b.classList.toggle('is-on', b.dataset.mode === state.mode); });
+      overlay.querySelectorAll('.hvi-chip').forEach(function (b) {
+        if (b.dataset.size) b.classList.toggle('is-on', b.dataset.size === state.size);
+        if (b.dataset.bg) b.classList.toggle('is-on', b.dataset.bg === state.bg);
+        if (b.dataset.orn) b.classList.toggle('is-on', b.dataset.orn === state.ornament);
+      });
+      overlay.querySelectorAll('.hvi-tog').forEach(function (b) { b.classList.toggle('is-on', !!state.opts[b.dataset.tog]); });
       var cfg = {
         w: 1080, h: state.size === 'story' ? 1920 : 1350,
-        hallId: booking.hallId, mode: state.mode,
-        groom: names.groom, bride: names.bride,
-        groomFamily: names.groomFamily, brideFamily: names.brideFamily,
-        dateText: dateTextFor(booking), periodText: periodTextFor(booking),
-        segmentsText: segmentsTextFor(booking)
+        hallId: booking.hallId, mode: state.mode, names: names,
+        dateText: dateTextFor(booking), periodText: periodTextFor(booking), segmentsText: segmentsTextFor(booking),
+        bg: state.bg, photoImg: photoImgs[state.bg] || null,
+        title: state.title, tagline: state.tagline,
+        opts: Object.assign({}, state.opts, { ornament: state.ornament })
       };
       drawInvite(canvas, cfg);
     }
 
-    function paint() {
-      overlay.querySelectorAll('.hvi-opt').forEach(function (b) {
-        b.classList.toggle('is-on', b.dataset.mode === state.mode);
-      });
-      overlay.querySelectorAll('.hvi-size').forEach(function (b) {
-        b.classList.toggle('is-on', b.dataset.size === state.size);
-      });
-      render();
-    }
-
     overlay.querySelectorAll('.hvi-opt').forEach(function (b) {
-      b.addEventListener('click', function () { if (b.disabled) return; state.mode = b.dataset.mode; paint(); });
+      b.addEventListener('click', function () { if (!b.disabled) { state.mode = b.dataset.mode; paint(); } });
     });
-    overlay.querySelectorAll('.hvi-size').forEach(function (b) {
-      b.addEventListener('click', function () { state.size = b.dataset.size; paint(); });
+    overlay.querySelectorAll('.hvi-chip').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (b.dataset.size) state.size = b.dataset.size;
+        if (b.dataset.bg) { state.bg = b.dataset.bg; ensurePhoto(state.bg); }
+        if (b.dataset.orn) state.ornament = b.dataset.orn;
+        paint();
+      });
+    });
+    overlay.querySelectorAll('.hvi-tog').forEach(function (b) {
+      b.addEventListener('click', function () { state.opts[b.dataset.tog] = !state.opts[b.dataset.tog]; paint(); });
+    });
+    var titleEl = overlay.querySelector('#hvi-title');
+    var tagEl = overlay.querySelector('#hvi-tag');
+    var deb = null;
+    function onType() { clearTimeout(deb); deb = setTimeout(paint, 180); }
+    if (titleEl) titleEl.addEventListener('input', onType);
+    if (tagEl) tagEl.addEventListener('input', onType);
+    overlay.querySelectorAll('[data-preset]').forEach(function (b) {
+      b.addEventListener('click', function () { if (titleEl) { titleEl.value = b.dataset.preset; paint(); } });
     });
     overlay.querySelector('.hvi-x').addEventListener('click', function () { overlay.remove(); });
     overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
 
+    function ensurePhoto(kind) {
+      if (kind === 'plain' || !photos.length || photoImgs[kind]) return Promise.resolve();
+      return loadImage(photos[0]).then(function (im) { photoImgs[kind] = im; paint(); });
+    }
+
     function fileName() {
-      var base = (state.mode === 'families' ? ('عائلة ' + names.groomFamily) : (state.mode === 'couple' ? names.groom + ' و' + names.bride : names.groom));
+      var base = state.mode === 'families' ? ('عائلة ' + names.groomFamily) : (state.mode === 'couple' ? names.groom + ' و' + names.bride : names.groom);
       return 'دعوة ' + base + ' — ' + hall.name + '.png';
     }
 
-    dl.addEventListener('click', function () {
+    overlay.querySelector('#hvi-dl').addEventListener('click', function () {
       canvas.toBlob(function (blob) {
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
@@ -417,35 +602,28 @@
       }, 'image/png');
     });
 
-    if (!(navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'])], 'x.png', { type: 'image/png' })] }))) {
-      sh.style.display = 'none';
-    }
+    var sh = overlay.querySelector('#hvi-share');
+    try {
+      if (!(navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'])], 'x.png', { type: 'image/png' })] }))) sh.style.display = 'none';
+    } catch (e) { sh.style.display = 'none'; }
     sh.addEventListener('click', function () {
       canvas.toBlob(function (blob) {
         var file = new File([blob], fileName(), { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           navigator.share({ files: [file], title: 'دعوة زفاف — ' + hall.name }).catch(function () {});
-        } else {
-          var url = URL.createObjectURL(blob);
-          var a = document.createElement('a');
-          a.href = url; a.download = fileName();
-          document.body.appendChild(a); a.click(); a.remove();
         }
       }, 'image/png');
     });
 
-    // ensure font ready then paint
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function () { paint(); });
-    }
+    var ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+    ready.then(function () { return ensurePhoto(state.bg); }).then(paint);
     paint();
   }
 
-  /* ---------- inject the button ---------- */
+  /* ---------------- inject button ---------------- */
   function inject() {
     var actions = document.querySelector('.halls-actions');
-    if (!actions) return;
-    if (actions.querySelector('.hvi-btn')) return;
+    if (!actions || actions.querySelector('.hvi-btn')) return;
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'halls-mini-btn hvi-btn';
@@ -453,21 +631,17 @@
     btn.addEventListener('click', function (e) {
       e.preventDefault(); e.stopPropagation();
       var b = currentBooking();
-      if (!b) return;
-      openModal(b);
+      if (b) openModal(b);
     });
     actions.appendChild(btn);
   }
 
   var t = null;
-  function schedule() {
-    if (t) return;
-    t = setTimeout(function () { t = null; inject(); }, 120);
-  }
+  function schedule() { if (t) return; t = setTimeout(function () { t = null; inject(); }, 120); }
 
   injectCSS();
-  document.addEventListener('DOMContentLoaded', schedule);
   if (document.readyState !== 'loading') schedule();
+  document.addEventListener('DOMContentLoaded', schedule);
   new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
   setInterval(inject, 1200);
 })();
