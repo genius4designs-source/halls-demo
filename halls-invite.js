@@ -1617,6 +1617,7 @@ module.exports = QRCode;
     var k = isStory ? 1.12 : 1;
     var o = cfg.opts;
     var themeId = cfg.theme || 'hall';
+    if (themeId === 'own' && !cfg.bgImg) themeId = 'hall'; // no photo chosen yet: keep the previous background
     var th = themeFor(themeId === 'own' ? 'photo' : themeId, hall);
     var photo = cfg.photoImg;
     F = (cfg.fontFamily || DEFAULT_F);
